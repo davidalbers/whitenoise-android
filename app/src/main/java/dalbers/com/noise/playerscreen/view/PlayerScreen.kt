@@ -47,7 +47,7 @@ fun PlayerScreen(
         Column(modifier = Modifier.padding(innerPadding)) {
             Player(
                 state = state.value,
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(vertical = 16.dp),
                 noiseTypeChanged = { viewModel.changeNoiseType(it) },
                 fadeChanged = { viewModel.toggleFade(it) },
                 wavesChanged = { viewModel.toggleWaves(it) },

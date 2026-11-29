@@ -4,6 +4,9 @@
     <string name="white_label">White</string>
     <string name="pink_label">Pink</string>
     <string name="brown_label">Brown</string>
+    <string name="nature_label">Nature</string>
+    <string name="fire_label">Fire</string>
+    <string name="rain_label">Rain</string>
     <string name="blank" />
     <string name="volume_label">Volume</string>
     <string name="timer_label">Timer</string>
@@ -50,6 +53,9 @@
     <string name="notification_white_type">White Noise</string>
     <string name="notification_brown_type">Brown Noise</string>
     <string name="notification_pink_type">Pink Noise</string>
+    <string name="notification_nature_type">Nature Sounds</string>
+    <string name="notification_fire_type">Fire Sounds</string>
+    <string name="notification_rain_type">Rain Sounds</string>
     <string name="time_divider">:</string>
     <string name="time_set">Set</string>
     <string name="time_cancel">Cancel</string>

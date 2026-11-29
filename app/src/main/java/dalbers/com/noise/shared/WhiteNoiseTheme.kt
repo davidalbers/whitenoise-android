@@ -31,6 +31,9 @@ fun WhiteNoiseTheme(
     }
 }
 
+@Composable
+fun isWhiteNoiseDarkTheme(): Boolean = LocalDarkTheme.current
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun whiteNoiseTopAppBarColors(): TopAppBarColors {

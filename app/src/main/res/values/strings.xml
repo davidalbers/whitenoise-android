@@ -45,6 +45,10 @@
     <string name="audio_play">Play</string>
     <string name="fade_label">Fade</string>
     <string name="wave_label">Waves</string>
+    <string name="waves_off">Off</string>
+    <string name="waves_low">Low</string>
+    <string name="waves_medium">Med</string>
+    <string name="waves_high">High</string>
     <string name="fade_volume_toast">Fade Volume</string>
     <string name="wave_volume_toast">Wavy Volume</string>
     <string name="notification_paused">Paused</string>

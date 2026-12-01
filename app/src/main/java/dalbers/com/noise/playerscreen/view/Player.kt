@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import dalbers.com.noise.R
 import dalbers.com.noise.playerscreen.model.PlayerScreenState
 import dalbers.com.noise.shared.NoiseType
+import dalbers.com.noise.shared.WavesIntensity
 
 @Composable
 fun Player(
@@ -20,7 +21,7 @@ fun Player(
     modifier: Modifier = Modifier,
     noiseTypeChanged: (NoiseType) -> Unit,
     fadeChanged: (Boolean) -> Unit,
-    wavesChanged: (Boolean) -> Unit,
+    wavesChanged: (WavesIntensity) -> Unit,
     volumeChanged: (Float) -> Unit,
     onTimerToggled: () -> Unit,
 ) {
@@ -40,7 +41,7 @@ fun Player(
 private fun PlayerControls(
     state: PlayerScreenState,
     fadeChanged: (Boolean) -> Unit,
-    wavesChanged: (Boolean) -> Unit,
+    wavesChanged: (WavesIntensity) -> Unit,
     volumeChanged: (Float) -> Unit,
     onTimerToggled: () -> Unit,
 ) {
@@ -51,12 +52,10 @@ private fun PlayerControls(
         ) {
             fadeChanged(it)
         }
-        NoiseStateToggle(
-            text = stringResource(id = R.string.wave_label),
-            checked = state.wavesEnabled,
-        ) {
-            wavesChanged(it)
-        }
+        WavesSelector(
+            intensity = state.wavesIntensity,
+            onChange = wavesChanged,
+        )
         VolumeControl(value = state.volume) {
             volumeChanged(it)
         }

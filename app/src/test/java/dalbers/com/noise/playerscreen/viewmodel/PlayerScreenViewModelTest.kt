@@ -7,6 +7,7 @@ import dalbers.com.noise.playerscreen.view.TimerPickerState
 import dalbers.com.noise.playerscreen.view.TimerToggleState
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
+import dalbers.com.noise.shared.WavesIntensity
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -44,7 +45,7 @@ class PlayerScreenViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { userPreferences.lastUsedColor } returns NoiseType.WHITE
         every { userPreferences.lastUsedVolume } returns 1f
-        every { userPreferences.lastUsedWavy } returns false
+        every { userPreferences.wavesIntensity } returns WavesIntensity.OFF
         every { userPreferences.lastUsedFade } returns false
         every { userPreferences.lastTimerTimeMillis } returns 0L
         every { userPreferences.timerEnabled } returns false
@@ -59,14 +60,14 @@ class PlayerScreenViewModelTest {
     fun `init applies saved preferences to the audio controller`() {
         every { userPreferences.lastUsedColor } returns NoiseType.PINK
         every { userPreferences.lastUsedVolume } returns 0.5f
-        every { userPreferences.lastUsedWavy } returns true
+        every { userPreferences.wavesIntensity } returns WavesIntensity.HIGH
         every { userPreferences.lastUsedFade } returns true
 
         createViewModel()
 
         verify { audioController.setNoiseType(NoiseType.PINK) }
         verify { audioController.setVolume(0.5f) }
-        verify { audioController.setWaves(true) }
+        verify { audioController.setWavesIntensity(WavesIntensity.HIGH) }
         verify { audioController.setFade(true) }
     }
 
@@ -133,7 +134,7 @@ class PlayerScreenViewModelTest {
                 noiseType = NoiseType.BROWN,
                 playing = true,
                 volume = 0.3f,
-                wavesEnabled = true,
+                wavesIntensity = WavesIntensity.LOW,
                 fadeEnabled = true,
                 millisLeft = 5_000L,
             )
@@ -142,7 +143,7 @@ class PlayerScreenViewModelTest {
         assertEquals(NoiseType.BROWN, state?.noiseType)
         assertTrue(state?.playing == true)
         assertEquals(0.3f, state?.volume)
-        assertTrue(state?.wavesEnabled == true)
+        assertEquals(WavesIntensity.LOW, state?.wavesIntensity)
         assertTrue(state?.fadeEnabled == true)
     }
 
@@ -167,13 +168,13 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `toggleWaves persists the preference and updates the audio controller`() {
+    fun `changeWavesIntensity persists the preference and updates the audio controller`() {
         val viewModel = createViewModel()
 
-        viewModel.toggleWaves(true)
+        viewModel.changeWavesIntensity(WavesIntensity.MEDIUM)
 
-        verify { userPreferences.lastUsedWavy = true }
-        verify { audioController.setWaves(true) }
+        verify { userPreferences.wavesIntensity = WavesIntensity.MEDIUM }
+        verify { audioController.setWavesIntensity(WavesIntensity.MEDIUM) }
     }
 
     @Test

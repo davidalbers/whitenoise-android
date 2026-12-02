@@ -13,7 +13,11 @@ const val PREF_WAVE_INTERVAL_KEY = "pref_wave_interval"
 const val PREF_PLAY_OVER = "pref_play_over"
 const val PREF_LAST_USED_COLOR = "last_used_color"
 const val PREF_LAST_VOLUME = "last_volume"
+
+@Deprecated("Replaced by PREF_WAVES_INTENSITY")
 const val PREF_LAST_USED_WAVY = "last_used_wavy"
+
+const val PREF_WAVES_INTENSITY = "waves_intensity"
 const val PREF_LAST_USED_FADE = "last_used_fade"
 const val PREF_LAST_TIMER_TIME = "last_timer_time"
 const val PREF_TIMER_ENABLED = "PREF_TIMER_ENABLED"
@@ -33,7 +37,7 @@ interface UserPreferences {
 
     var lastUsedColor: NoiseType
     var lastUsedVolume: Float
-    var lastUsedWavy: Boolean
+    var wavesIntensity: WavesIntensity
     var lastUsedFade: Boolean
     var lastTimerTimeMillis: Long
     var timerEnabled: Boolean
@@ -73,12 +77,16 @@ class UserPreferencesImpl @Inject constructor(
             sharedPreferences.edit().putFloat(PREF_LAST_VOLUME, value).apply()
         }
 
-    override var lastUsedWavy: Boolean
+    override var wavesIntensity: WavesIntensity
         get() {
-            return sharedPreferences.getBoolean(PREF_LAST_USED_WAVY, false)
+            WavesIntensity.fromPrefValue(sharedPreferences.getString(PREF_WAVES_INTENSITY, null))?.let { return it }
+            // Older versions stored waves as an on/off toggle
+            @Suppress("DEPRECATION")
+            val legacyWavesEnabled = sharedPreferences.getBoolean(PREF_LAST_USED_WAVY, false)
+            return if (legacyWavesEnabled) WavesIntensity.MEDIUM else WavesIntensity.OFF
         }
         set(value) {
-            sharedPreferences.edit().putBoolean(PREF_LAST_USED_WAVY, value).apply()
+            sharedPreferences.edit().putString(PREF_WAVES_INTENSITY, value.prefValue).apply()
         }
 
     override var lastUsedFade: Boolean

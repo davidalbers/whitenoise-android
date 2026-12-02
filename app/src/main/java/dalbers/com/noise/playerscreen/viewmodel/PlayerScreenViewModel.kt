@@ -12,6 +12,7 @@ import dalbers.com.noise.playerscreen.view.TimerPickerState
 import dalbers.com.noise.playerscreen.view.TimerToggleState
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
+import dalbers.com.noise.shared.WavesIntensity
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -49,7 +50,7 @@ class PlayerScreenViewModel @Inject constructor(
             noiseType = soundState.noiseType,
             fadeEnabled = soundState.fadeEnabled,
             playing = soundState.playing,
-            wavesEnabled = soundState.wavesEnabled,
+            wavesIntensity = soundState.wavesIntensity,
             timerToggleState = timerState,
             showTimerPicker = _playerScreenState.value?.showTimerPicker == true,
             timerPickerState = _playerScreenState.value?.timerPickerState ?: TimerPickerState.zero,
@@ -62,12 +63,12 @@ class PlayerScreenViewModel @Inject constructor(
             _playerScreenState.value?.copy(
                 noiseType = userPreferences.lastUsedColor,
                 volume = userPreferences.lastUsedVolume,
-                wavesEnabled = userPreferences.lastUsedWavy,
+                wavesIntensity = userPreferences.wavesIntensity,
                 fadeEnabled = userPreferences.lastUsedFade,
             )
         audioController.setNoiseType(userPreferences.lastUsedColor)
         audioController.setVolume(userPreferences.lastUsedVolume)
-        audioController.setWaves(userPreferences.lastUsedWavy)
+        audioController.setWavesIntensity(userPreferences.wavesIntensity)
         audioController.setFade(userPreferences.lastUsedFade)
         val audioControllerState = audioController.stateFlow.value
         if (audioControllerState.millisLeft > 0L) {
@@ -99,9 +100,9 @@ class PlayerScreenViewModel @Inject constructor(
         audioController.setFade(enabled)
     }
 
-    fun toggleWaves(enabled: Boolean) {
-        userPreferences.lastUsedWavy = enabled
-        audioController.setWaves(enabled)
+    fun changeWavesIntensity(intensity: WavesIntensity) {
+        userPreferences.wavesIntensity = intensity
+        audioController.setWavesIntensity(intensity)
     }
 
     fun changeVolume(newVolume: Float) {

@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
+import dalbers.com.noise.shared.WavesIntensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,13 +31,14 @@ const val TICK_PERIOD: Long = 100
 val DEFAULT_DECREASE_LENGTH = TimeUnit.HOURS.toMillis(1)
 
 /**
- * If using oscillate or decrease, the min volume will be the max multiplied by this value.
+ * If using fade, the min volume will be the max multiplied by this value.
+ * Waves use [WavesIntensity.minVolumePercent] instead.
  */
-const val MIN_VOLUME_PERCENT = .2f
+const val FADE_MIN_VOLUME_PERCENT = .2f
 
 data class SoundState(
     val fadeEnabled: Boolean,
-    val wavesEnabled: Boolean,
+    val wavesIntensity: WavesIntensity,
     val millisLeft: Long,
     val noiseType: NoiseType,
     val playing: Boolean,
@@ -46,7 +48,7 @@ data class SoundState(
         val default =
             SoundState(
                 fadeEnabled = false,
-                wavesEnabled = false,
+                wavesIntensity = WavesIntensity.OFF,
                 millisLeft = 0L,
                 noiseType = NoiseType.WHITE,
                 playing = false,
@@ -84,7 +86,7 @@ class AudioController @Inject constructor(
     fun setFade(fadeEnabled: Boolean) {
         _stateFlow.value = _stateFlow.value.copy(fadeEnabled = fadeEnabled)
         if (!fadeEnabled) {
-            if (!_stateFlow.value.wavesEnabled) {
+            if (!_stateFlow.value.wavesIntensity.enabled) {
                 volume = _stateFlow.value.volume
                 player.setVolume(volume)
             }
@@ -92,9 +94,10 @@ class AudioController @Inject constructor(
         }
     }
 
-    fun setWaves(wavesEnabled: Boolean) {
-        _stateFlow.value = _stateFlow.value.copy(wavesEnabled = wavesEnabled)
-        if (!wavesEnabled) {
+    fun setWavesIntensity(intensity: WavesIntensity) {
+        _stateFlow.value = _stateFlow.value.copy(wavesIntensity = intensity)
+        waveMinVolume = _stateFlow.value.volume * intensity.minVolumePercent
+        if (!intensity.enabled) {
             volume = min(_stateFlow.value.volume, maxVolume)
             player.setVolume(volume)
         }
@@ -122,13 +125,16 @@ class AudioController @Inject constructor(
     fun setVolume(volume: Float) {
         maxVolume = volume
         this.volume = volume
-        minVolume = volume * MIN_VOLUME_PERCENT
+        fadeMinVolume = volume * FADE_MIN_VOLUME_PERCENT
+        waveMinVolume = volume * _stateFlow.value.wavesIntensity.minVolumePercent
         oscillatingDown = true
         _stateFlow.value = _stateFlow.value.copy(volume = volume)
         player.setVolume(maxVolume)
     }
 
-    private var minVolume = MIN_VOLUME_PERCENT
+    private var fadeMinVolume = FADE_MIN_VOLUME_PERCENT
+
+    private var waveMinVolume = 1f
 
     init {
         val volumeChangerTimer = Timer()
@@ -154,8 +160,8 @@ class AudioController @Inject constructor(
         val state = _stateFlow.value
         if (player.isPlaying()) {
             when {
-                state.wavesEnabled && state.fadeEnabled -> waveAndFadeForTick()
-                state.wavesEnabled -> waveForTick()
+                state.wavesIntensity.enabled && state.fadeEnabled -> waveAndFadeForTick()
+                state.wavesIntensity.enabled -> waveForTick()
                 state.fadeEnabled -> fadeForTick()
             }
             player.setVolume(volume)
@@ -239,10 +245,10 @@ class AudioController @Inject constructor(
      * for this clock tick.
      */
     private fun fadeMaxVolumeForTick() {
-        if (maxVolume > minVolume) {
+        if (maxVolume > fadeMinVolume) {
             val actualDecreaseLength = if (decreaseLength == -1L) DEFAULT_DECREASE_LENGTH else decreaseLength
             if (actualDecreaseLength == 0L) return
-            val delta = -1 * (_stateFlow.value.volume - minVolume) / (actualDecreaseLength / TICK_PERIOD)
+            val delta = -1 * (_stateFlow.value.volume - fadeMinVolume) / (actualDecreaseLength / TICK_PERIOD)
             maxVolume += delta
         }
     }
@@ -253,17 +259,19 @@ class AudioController @Inject constructor(
     }
 
     /**
-     * Oscillate volume from masterVolume to (masterVolume*MIN_VOLUME_PERCENT).
+     * Oscillate volume from maxVolume to [waveMinVolume].
      * Going from max to min to max takes 'oscillatePeriod' milliseconds.
      */
     private fun waveForTick() {
-        var delta = (maxVolume - minVolume) / (oscillatePeriod / 2 / TICK_PERIOD)
+        // maxVolume can be less than waveMinVolume due to fade
+        val trough = min(waveMinVolume, maxVolume)
+        var delta = (maxVolume - trough) / (oscillatePeriod / 2 / TICK_PERIOD)
         if (oscillatingDown) {
             delta *= -1
         }
         volume += delta
-        if (volume <= minVolume) {
-            volume = minVolume
+        if (volume <= trough) {
+            volume = trough
             oscillatingDown = false
         }
         if (volume >= maxVolume) {

@@ -50,7 +50,7 @@ fun PlayerScreen(
                 modifier = Modifier.padding(vertical = 16.dp),
                 noiseTypeChanged = { viewModel.changeNoiseType(it) },
                 fadeChanged = { viewModel.toggleFade(it) },
-                wavesChanged = { viewModel.toggleWaves(it) },
+                wavesChanged = { viewModel.changeWavesIntensity(it) },
                 volumeChanged = { viewModel.changeVolume(it) },
                 onTimerToggled = {
                     viewModel.toggleTimer()

@@ -2,11 +2,12 @@
 
 package dalbers.com.noise.playerscreen.view
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,23 +38,29 @@ fun PlayerScreen(
 
     Scaffold(
         topBar = {
-            PlayerTopAppBar(
-                state.value,
-                { viewModel.togglePlay(it) },
-                { onSettingsClicked() },
-            )
+            PlayerTopAppBar(onSettingsClicked = onSettingsClicked)
         },
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding)) {
+        Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             Player(
                 state = state.value,
-                modifier = Modifier.padding(vertical = 16.dp),
+                modifier =
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 16.dp, bottom = 140.dp),
                 noiseTypeChanged = { viewModel.changeNoiseType(it) },
                 fadeChanged = { viewModel.toggleFade(it) },
                 wavesChanged = { viewModel.changeWavesIntensity(it) },
                 volumeChanged = { viewModel.changeVolume(it) },
                 onTimerPresetSelected = { viewModel.selectTimerPreset(it) },
                 onCustomTimerClicked = { viewModel.openCustomTimer() },
+            )
+            val timerState = state.value.timerState
+            PlayButton(
+                playing = state.value.playing,
+                timerText = (timerState as? TimerState.Set)?.displayedTime,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+                onClick = { viewModel.togglePlay(!state.value.playing) },
             )
         }
     }
@@ -81,23 +88,13 @@ fun PlayerScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlayerTopAppBar(
-    state: PlayerScreenState,
-    onPlayToggled: (Boolean) -> Unit,
-    onSettingsClicked: () -> Unit,
-) {
+private fun PlayerTopAppBar(onSettingsClicked: () -> Unit) {
     TopAppBar(
         colors = whiteNoiseTopAppBarColors(),
         title = {
             Text(stringResource(id = R.string.app_name))
         },
         actions = {
-            IconButton({
-                onPlayToggled(!state.playing)
-            }) {
-                val icon = if (state.playing) Icons.Default.Pause else Icons.Default.PlayArrow
-                Icon(icon, "")
-            }
             IconButton({
                 onSettingsClicked()
             }) {

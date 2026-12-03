@@ -23,7 +23,8 @@ fun Player(
     fadeChanged: (Boolean) -> Unit,
     wavesChanged: (WavesIntensity) -> Unit,
     volumeChanged: (Float) -> Unit,
-    onTimerToggled: () -> Unit,
+    onTimerPresetSelected: (Long?) -> Unit,
+    onCustomTimerClicked: () -> Unit,
 ) {
     Column(
         modifier = modifier,
@@ -32,7 +33,7 @@ fun Player(
             noiseTypeChanged(it)
         }
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            PlayerControls(state, fadeChanged, wavesChanged, volumeChanged, onTimerToggled)
+            PlayerControls(state, fadeChanged, wavesChanged, volumeChanged, onTimerPresetSelected, onCustomTimerClicked)
         }
     }
 }
@@ -43,7 +44,8 @@ private fun PlayerControls(
     fadeChanged: (Boolean) -> Unit,
     wavesChanged: (WavesIntensity) -> Unit,
     volumeChanged: (Float) -> Unit,
-    onTimerToggled: () -> Unit,
+    onTimerPresetSelected: (Long?) -> Unit,
+    onCustomTimerClicked: () -> Unit,
 ) {
     Column {
         NoiseStateToggle(
@@ -59,9 +61,11 @@ private fun PlayerControls(
         VolumeControl(value = state.volume) {
             volumeChanged(it)
         }
-        TimerToggle(
-            timeState = state.timerToggleState,
-            onToggle = { onTimerToggled() },
+        TimerSelector(
+            timerState = state.timerState,
+            customTimerMillis = state.customTimerMillis,
+            onSelectPreset = onTimerPresetSelected,
+            onCustomClicked = onCustomTimerClicked,
         )
     }
 }

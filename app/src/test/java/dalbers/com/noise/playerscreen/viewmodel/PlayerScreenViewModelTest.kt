@@ -4,7 +4,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import dalbers.com.noise.audiocontrol.AudioController
 import dalbers.com.noise.audiocontrol.SoundState
 import dalbers.com.noise.playerscreen.view.TimerPickerState
-import dalbers.com.noise.playerscreen.view.TimerToggleState
+import dalbers.com.noise.playerscreen.view.TimerState
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
@@ -49,6 +49,7 @@ class PlayerScreenViewModelTest {
         every { userPreferences.lastUsedFade } returns false
         every { userPreferences.lastTimerTimeMillis } returns 0L
         every { userPreferences.timerEnabled } returns false
+        every { userPreferences.customTimerMillis } returns 0L
     }
 
     @After
@@ -111,7 +112,7 @@ class PlayerScreenViewModelTest {
 
         val viewModel = createViewModel()
 
-        assertEquals(TimerToggleState.Saved("0:01:00"), viewModel.playerScreenState.value?.timerToggleState)
+        assertEquals(TimerState.Set(60_000L, "0:01:00"), viewModel.playerScreenState.value?.timerState)
     }
 
     @Test
@@ -122,7 +123,7 @@ class PlayerScreenViewModelTest {
         val viewModel = createViewModel(SoundState.default.copy(playing = true, millisLeft = 30_000L))
 
         verify(exactly = 0) { audioController.setTimer(any()) }
-        assertEquals(TimerToggleState.Saved("0:00:30"), viewModel.playerScreenState.value?.timerToggleState)
+        assertEquals(TimerState.Set(60_000L, "0:00:30"), viewModel.playerScreenState.value?.timerState)
     }
 
     @Test
@@ -188,11 +189,44 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `toggleTimer when disabled shows the picker seeded from the saved timer`() {
+    fun `init loads the saved custom timer`() {
+        every { userPreferences.customTimerMillis } returns (90 * 60_000L)
+
+        val viewModel = createViewModel()
+
+        assertEquals(90 * 60_000L, viewModel.playerScreenState.value?.customTimerMillis)
+    }
+
+    @Test
+    fun `selectTimerPreset starts the timer and persists it`() {
+        val viewModel = createViewModel()
+
+        viewModel.selectTimerPreset(15 * 60_000L)
+
+        verify { audioController.setTimer(15 * 60_000L) }
+        verify { userPreferences.lastTimerTimeMillis = 15 * 60_000L }
+        verify { userPreferences.timerEnabled = true }
+        assertEquals(TimerState.Set(15 * 60_000L, "0:15:00"), viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `selectTimerPreset null turns the timer off`() {
+        val viewModel = createViewModel()
+        viewModel.selectTimerPreset(15 * 60_000L)
+
+        viewModel.selectTimerPreset(null)
+
+        verify { audioController.setTimer(0) }
+        verify { userPreferences.timerEnabled = false }
+        assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `openCustomTimer shows the picker seeded from the saved timer`() {
         every { userPreferences.lastTimerTimeMillis } returns (90 * 60_000L)
         val viewModel = createViewModel()
 
-        viewModel.toggleTimer()
+        viewModel.openCustomTimer()
 
         val state = viewModel.playerScreenState.value
         assertTrue(state?.showTimerPicker == true)
@@ -200,23 +234,9 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `toggleTimer when saved clears the timer`() {
-        val viewModel = createViewModel()
-        viewModel.toggleTimer()
-        viewModel.updateTimer(30)
-        viewModel.setTimer()
-
-        viewModel.toggleTimer()
-
-        verify { audioController.setTimer(0) }
-        verify { userPreferences.timerEnabled = false }
-        assertEquals(TimerToggleState.Disabled, viewModel.playerScreenState.value?.timerToggleState)
-    }
-
-    @Test
     fun `updateTimer increases the picker minutes`() {
         val viewModel = createViewModel()
-        viewModel.toggleTimer()
+        viewModel.openCustomTimer()
 
         viewModel.updateTimer(5)
 
@@ -226,7 +246,7 @@ class PlayerScreenViewModelTest {
     @Test
     fun `updateTimer ignores changes that would go negative`() {
         val viewModel = createViewModel()
-        viewModel.toggleTimer()
+        viewModel.openCustomTimer()
         val before = viewModel.playerScreenState.value?.timerPickerState
 
         viewModel.updateTimer(-5)
@@ -235,30 +255,44 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `setTimer commits the picker value and hides the picker`() {
+    fun `setTimer commits a custom value, saves it as the custom chip, and hides the picker`() {
         val viewModel = createViewModel()
-        viewModel.toggleTimer()
+        viewModel.openCustomTimer()
         viewModel.updateTimer(45)
 
         viewModel.setTimer()
 
         val state = viewModel.playerScreenState.value
         assertFalse(state?.showTimerPicker == true)
-        assertEquals(TimerToggleState.Saved("0:45:00"), state?.timerToggleState)
+        assertEquals(TimerState.Set(45 * 60_000L, "0:45:00"), state?.timerState)
+        assertEquals(45 * 60_000L, state?.customTimerMillis)
         verify { audioController.setTimer(45 * 60_000L) }
         verify { userPreferences.lastTimerTimeMillis = 45 * 60_000L }
+        verify { userPreferences.customTimerMillis = 45 * 60_000L }
         verify { userPreferences.timerEnabled = true }
     }
 
     @Test
-    fun `setTimer with zero minutes disables the timer`() {
+    fun `setTimer with a standard duration does not replace the custom chip`() {
         val viewModel = createViewModel()
-        viewModel.toggleTimer()
+        viewModel.openCustomTimer()
+        viewModel.updateTimer(30)
+
+        viewModel.setTimer()
+
+        verify(exactly = 0) { userPreferences.customTimerMillis = any() }
+        assertEquals(TimerState.Set(30 * 60_000L, "0:30:00"), viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `setTimer with zero minutes turns the timer off`() {
+        val viewModel = createViewModel()
+        viewModel.openCustomTimer()
 
         viewModel.setTimer()
 
         verify { userPreferences.timerEnabled = false }
-        assertEquals(TimerToggleState.Disabled, viewModel.playerScreenState.value?.timerToggleState)
+        assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
     }
 
     @Test
@@ -271,30 +305,29 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `cancelTimer hides the picker and clears the saved timer`() {
+    fun `dismissTimerPicker hides the picker and leaves the timer alone`() {
         val viewModel = createViewModel()
-        viewModel.toggleTimer()
+        viewModel.selectTimerPreset(15 * 60_000L)
+        viewModel.openCustomTimer()
 
-        viewModel.cancelTimer()
+        viewModel.dismissTimerPicker()
 
-        assertFalse(viewModel.playerScreenState.value?.showTimerPicker == true)
-        assertEquals(TimerToggleState.Disabled, viewModel.playerScreenState.value?.timerToggleState)
-        verify { userPreferences.lastTimerTimeMillis = 0L }
-        verify { userPreferences.timerEnabled = false }
+        val state = viewModel.playerScreenState.value
+        assertFalse(state?.showTimerPicker == true)
+        assertEquals(TimerState.Set(15 * 60_000L, "0:15:00"), state?.timerState)
+        verify(exactly = 0) { userPreferences.timerEnabled = false }
     }
 
     @Test
     fun `timer display counts down with the audio controller and resets when it finishes`() {
         val viewModel = createViewModel()
-        viewModel.toggleTimer()
-        viewModel.updateTimer(1)
-        viewModel.setTimer()
+        viewModel.selectTimerPreset(60_000L)
 
         audioControllerStateFlow.value = audioControllerStateFlow.value.copy(millisLeft = 59_000L)
-        assertEquals(TimerToggleState.Saved("0:00:59"), viewModel.playerScreenState.value?.timerToggleState)
+        assertEquals(TimerState.Set(60_000L, "0:00:59"), viewModel.playerScreenState.value?.timerState)
 
         audioControllerStateFlow.value = audioControllerStateFlow.value.copy(millisLeft = 0L)
-        assertEquals(TimerToggleState.Disabled, viewModel.playerScreenState.value?.timerToggleState)
+        assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
     }
 
     @Test

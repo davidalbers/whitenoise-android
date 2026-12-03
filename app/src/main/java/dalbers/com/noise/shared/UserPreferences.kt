@@ -21,6 +21,7 @@ const val PREF_WAVES_INTENSITY = "waves_intensity"
 const val PREF_LAST_USED_FADE = "last_used_fade"
 const val PREF_LAST_TIMER_TIME = "last_timer_time"
 const val PREF_TIMER_ENABLED = "PREF_TIMER_ENABLED"
+const val PREF_CUSTOM_TIMER_TIME = "custom_timer_time"
 
 enum class DarkModeSetting(
     val key: Int,
@@ -40,6 +41,7 @@ interface UserPreferences {
     var wavesIntensity: WavesIntensity
     var lastUsedFade: Boolean
     var lastTimerTimeMillis: Long
+    var customTimerMillis: Long
     var timerEnabled: Boolean
 
     fun migrateLegacyPreferences()
@@ -111,6 +113,14 @@ class UserPreferencesImpl @Inject constructor(
         }
         set(value) {
             sharedPreferences.edit().putBoolean(PREF_TIMER_ENABLED, value).apply()
+        }
+
+    override var customTimerMillis: Long
+        get() {
+            return sharedPreferences.getLong(PREF_CUSTOM_TIMER_TIME, 0)
+        }
+        set(value) {
+            sharedPreferences.edit().putLong(PREF_CUSTOM_TIMER_TIME, value).apply()
         }
 
     override fun migrateLegacyPreferences() {

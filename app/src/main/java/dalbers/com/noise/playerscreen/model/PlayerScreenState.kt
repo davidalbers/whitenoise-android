@@ -1,7 +1,7 @@
 package dalbers.com.noise.playerscreen.model
 
 import dalbers.com.noise.playerscreen.view.TimerPickerState
-import dalbers.com.noise.playerscreen.view.TimerToggleState
+import dalbers.com.noise.playerscreen.view.TimerState
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.WavesIntensity
 
@@ -10,7 +10,8 @@ data class PlayerScreenState(
     val fadeEnabled: Boolean,
     val wavesIntensity: WavesIntensity,
     val volume: Float,
-    val timerToggleState: TimerToggleState,
+    val timerState: TimerState,
+    val customTimerMillis: Long?,
     val showTimerPicker: Boolean,
     val timerPickerState: TimerPickerState,
     val playing: Boolean,
@@ -21,7 +22,8 @@ data class PlayerScreenState(
                 noiseType = NoiseType.WHITE,
                 fadeEnabled = false,
                 wavesIntensity = WavesIntensity.OFF,
-                timerToggleState = TimerToggleState.Disabled,
+                timerState = TimerState.Off,
+                customTimerMillis = null,
                 showTimerPicker = false,
                 timerPickerState = TimerPickerState.zero,
                 volume = 1f,

@@ -10,6 +10,11 @@
     <string name="blank" />
     <string name="volume_label">Volume</string>
     <string name="timer_label">Timer</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_custom">Custom ›</string>
+    <string name="timer_minutes">%1$dm</string>
+    <string name="timer_hours">%1$dh</string>
+    <string name="timer_hours_minutes">%1$dh %2$dm</string>
     <string name="dark_theme_toggle">App theme</string>
     <string name="play_over_toggle">Play Over Other Sounds</string>
     <string name="wave_interval_choice_title">Wave Interval</string>

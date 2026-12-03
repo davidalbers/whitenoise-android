@@ -9,7 +9,8 @@ import dalbers.com.noise.audiocontrol.AudioController
 import dalbers.com.noise.audiocontrol.SoundState
 import dalbers.com.noise.playerscreen.model.PlayerScreenState
 import dalbers.com.noise.playerscreen.view.TimerPickerState
-import dalbers.com.noise.playerscreen.view.TimerToggleState
+import dalbers.com.noise.playerscreen.view.TimerState
+import dalbers.com.noise.playerscreen.view.defaultOptions
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
@@ -35,11 +36,11 @@ class PlayerScreenViewModel @Inject constructor(
     }
 
     private fun mapSoundStateToPlayerScreenState(soundState: SoundState): PlayerScreenState {
-        val previousTimerState = _playerScreenState.value?.timerToggleState ?: TimerToggleState.Disabled
+        val previousTimerState = _playerScreenState.value?.timerState ?: TimerState.Off
         val timerState =
-            if (previousTimerState is TimerToggleState.Saved) {
+            if (previousTimerState is TimerState.Set) {
                 if (soundState.millisLeft == 0L) {
-                    TimerToggleState.Disabled
+                    TimerState.Off
                 } else {
                     previousTimerState.copy(displayedTime = soundState.millisLeft.millisToTimerState())
                 }
@@ -51,7 +52,8 @@ class PlayerScreenViewModel @Inject constructor(
             fadeEnabled = soundState.fadeEnabled,
             playing = soundState.playing,
             wavesIntensity = soundState.wavesIntensity,
-            timerToggleState = timerState,
+            timerState = timerState,
+            customTimerMillis = _playerScreenState.value?.customTimerMillis,
             showTimerPicker = _playerScreenState.value?.showTimerPicker == true,
             timerPickerState = _playerScreenState.value?.timerPickerState ?: TimerPickerState.zero,
             volume = soundState.volume,
@@ -65,6 +67,7 @@ class PlayerScreenViewModel @Inject constructor(
                 volume = userPreferences.lastUsedVolume,
                 wavesIntensity = userPreferences.wavesIntensity,
                 fadeEnabled = userPreferences.lastUsedFade,
+                customTimerMillis = userPreferences.customTimerMillis.takeIf { it > 0L },
             )
         audioController.setNoiseType(userPreferences.lastUsedColor)
         audioController.setVolume(userPreferences.lastUsedVolume)
@@ -76,7 +79,11 @@ class PlayerScreenViewModel @Inject constructor(
             // in the background). Show it rather than restarting it from the saved value.
             _playerScreenState.value =
                 _playerScreenState.value?.copy(
-                    timerToggleState = TimerToggleState.Saved(audioControllerState.millisLeft.millisToTimerState()),
+                    timerState =
+                        TimerState.Set(
+                            durationMillis = userPreferences.lastTimerTimeMillis,
+                            displayedTime = audioControllerState.millisLeft.millisToTimerState(),
+                        ),
                 )
         } else if (!audioControllerState.playing &&
             userPreferences.lastTimerTimeMillis != 0L &&
@@ -84,7 +91,11 @@ class PlayerScreenViewModel @Inject constructor(
         ) {
             _playerScreenState.value =
                 _playerScreenState.value?.copy(
-                    timerToggleState = TimerToggleState.Saved(userPreferences.lastTimerTimeMillis.millisToTimerState()),
+                    timerState =
+                        TimerState.Set(
+                            durationMillis = userPreferences.lastTimerTimeMillis,
+                            displayedTime = userPreferences.lastTimerTimeMillis.millisToTimerState(),
+                        ),
                 )
             audioController.setTimer(userPreferences.lastTimerTimeMillis)
         }
@@ -124,50 +135,43 @@ class PlayerScreenViewModel @Inject constructor(
             )
     }
 
-    fun setTimer() {
-        if (_playerScreenState.value?.showTimerPicker != true) return
-        val timeState = _playerScreenState.value?.timerPickerState ?: return
-
-        userPreferences.lastTimerTimeMillis = timeState.toMillis()
-        val newTimerToggleState =
-            if (timeState != TimerPickerState.zero) {
-                audioController.setTimer(timeState.toMillis())
-                userPreferences.timerEnabled = true
-                TimerToggleState.Saved(timeState.toFormattedString())
-            } else {
-                userPreferences.timerEnabled = false
-                TimerToggleState.Disabled
-            }
-        _playerScreenState.value =
-            _playerScreenState.value?.copy(
-                timerToggleState = newTimerToggleState,
-                showTimerPicker = false,
-            )
-    }
-
-    fun cancelTimer() {
-        userPreferences.lastTimerTimeMillis = 0L
-        userPreferences.timerEnabled = false
-        _playerScreenState.value =
-            _playerScreenState.value?.copy(
-                timerToggleState = TimerToggleState.Disabled,
-                showTimerPicker = false,
-            )
-    }
-
-    fun toggleTimer() {
-        val currentTimerToggleState = _playerScreenState.value?.timerToggleState
-        if (currentTimerToggleState is TimerToggleState.Disabled) {
-            _playerScreenState.value =
-                _playerScreenState.value?.copy(
-                    showTimerPicker = true,
-                    timerPickerState = userPreferences.lastTimerTimeMillis.millisToTimerPickerState(),
-                )
-        } else {
+    fun selectTimerPreset(durationMillis: Long?) {
+        if (durationMillis == null || durationMillis <= 0L) {
             audioController.setTimer(0)
             userPreferences.timerEnabled = false
-            _playerScreenState.value = _playerScreenState.value?.copy(timerToggleState = TimerToggleState.Disabled)
+            _playerScreenState.value = _playerScreenState.value?.copy(timerState = TimerState.Off)
+            return
         }
+        audioController.setTimer(durationMillis)
+        userPreferences.lastTimerTimeMillis = durationMillis
+        userPreferences.timerEnabled = true
+        _playerScreenState.value =
+            _playerScreenState.value?.copy(
+                timerState = TimerState.Set(durationMillis, durationMillis.millisToTimerState()),
+            )
+    }
+
+    fun openCustomTimer() {
+        _playerScreenState.value =
+            _playerScreenState.value?.copy(
+                showTimerPicker = true,
+                timerPickerState = userPreferences.lastTimerTimeMillis.millisToTimerPickerState(),
+            )
+    }
+
+    fun setTimer() {
+        if (_playerScreenState.value?.showTimerPicker != true) return
+        val durationMillis = _playerScreenState.value?.timerPickerState?.toMillis() ?: return
+        if (durationMillis > 0L && durationMillis !in defaultOptions) {
+            userPreferences.customTimerMillis = durationMillis
+            _playerScreenState.value = _playerScreenState.value?.copy(customTimerMillis = durationMillis)
+        }
+        _playerScreenState.value = _playerScreenState.value?.copy(showTimerPicker = false)
+        selectTimerPreset(durationMillis)
+    }
+
+    fun dismissTimerPicker() {
+        _playerScreenState.value = _playerScreenState.value?.copy(showTimerPicker = false)
     }
 
     fun togglePlay(playing: Boolean) {
@@ -199,8 +203,6 @@ private fun TimerPickerState.toMillis(): Long =
             minutesTens * 10 * 60L +
             minutes * 60L
     ) * 1000
-
-private fun TimerPickerState.toFormattedString(): String = "$hours:${(minutesTens * 10 + minutes).withTensPadding()}:00"
 
 private fun Int.secondsToString(): String {
     val hours = this / 60 / 60

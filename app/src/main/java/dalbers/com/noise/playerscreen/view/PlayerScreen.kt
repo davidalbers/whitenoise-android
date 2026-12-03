@@ -52,9 +52,8 @@ fun PlayerScreen(
                 fadeChanged = { viewModel.toggleFade(it) },
                 wavesChanged = { viewModel.changeWavesIntensity(it) },
                 volumeChanged = { viewModel.changeVolume(it) },
-                onTimerToggled = {
-                    viewModel.toggleTimer()
-                },
+                onTimerPresetSelected = { viewModel.selectTimerPreset(it) },
+                onCustomTimerClicked = { viewModel.openCustomTimer() },
             )
         }
     }
@@ -63,7 +62,7 @@ fun PlayerScreen(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
         ModalBottomSheet(
-            onDismissRequest = { viewModel.cancelTimer() },
+            onDismissRequest = { viewModel.dismissTimerPicker() },
             sheetState = sheetState,
         ) {
             TimerPicker(
@@ -74,7 +73,7 @@ fun PlayerScreen(
                         .padding(16.dp),
                 onChange = { viewModel.updateTimer(it) },
                 onSet = { viewModel.setTimer() },
-                onCancel = { viewModel.cancelTimer() },
+                onCancel = { viewModel.dismissTimerPicker() },
             )
         }
     }

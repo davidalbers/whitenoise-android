@@ -8,7 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +32,7 @@ import dalbers.com.noise.shared.WhiteNoiseTheme
 fun Player(
     state: PlayerScreenState,
     modifier: Modifier = Modifier,
+    layout: PlayerLayout = PlayerLayout.Compact,
     noiseTypeChanged: (NoiseType) -> Unit,
     fadeChanged: (Boolean) -> Unit,
     wavesChanged: (WavesIntensity) -> Unit,
@@ -43,7 +48,7 @@ fun Player(
             noiseTypeChanged(it)
         }
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            PlayerControls(state, fadeChanged, wavesChanged, volumeChanged, onTimerPresetSelected, onCustomTimerClicked)
+            PlayerControls(state, layout, fadeChanged, wavesChanged, volumeChanged, onTimerPresetSelected, onCustomTimerClicked)
         }
     }
 }
@@ -51,26 +56,43 @@ fun Player(
 @Composable
 private fun PlayerControls(
     state: PlayerScreenState,
+    layout: PlayerLayout,
     fadeChanged: (Boolean) -> Unit,
     wavesChanged: (WavesIntensity) -> Unit,
     volumeChanged: (Float) -> Unit,
     onTimerPresetSelected: (Long?) -> Unit,
     onCustomTimerClicked: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PlayerSection {
-            WavesSelector(
-                intensity = state.wavesIntensity,
-                onChange = wavesChanged,
-            )
+    val waves: @Composable ColumnScope.() -> Unit = {
+        WavesSelector(
+            intensity = state.wavesIntensity,
+            onChange = wavesChanged,
+        )
+    }
+    val fade: @Composable ColumnScope.() -> Unit = {
+        NoiseStateToggle(
+            text = stringResource(id = R.string.fade_label),
+            checked = state.fadeEnabled,
+        ) {
+            fadeChanged(it)
         }
-        PlayerSection {
-            NoiseStateToggle(
-                text = stringResource(id = R.string.fade_label),
-                checked = state.fadeEnabled,
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (layout == PlayerLayout.CompactLandscape) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.height(IntrinsicSize.Min),
             ) {
-                fadeChanged(it)
+                PlayerSection(modifier = Modifier.weight(1f).fillMaxHeight(), content = waves)
+                PlayerSection(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                    content = fade,
+                )
             }
+        } else {
+            PlayerSection(content = waves)
+            PlayerSection(content = fade)
         }
         PlayerSection {
             VolumeControl(value = state.volume) {
@@ -89,10 +111,15 @@ private fun PlayerControls(
 }
 
 @Composable
-private fun PlayerSection(content: @Composable ColumnScope.() -> Unit) {
+private fun PlayerSection(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
+        verticalArrangement = verticalArrangement,
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .background(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -100,6 +127,18 @@ private fun PlayerSection(content: @Composable ColumnScope.() -> Unit) {
                 ).padding(horizontal = 16.dp, vertical = 8.dp),
         content = content,
     )
+}
+
+/** How the player screen arranges its controls for the current window size. */
+enum class PlayerLayout {
+    /** Portrait phones. */
+    Compact,
+
+    /** Phones in landscape: short windows where vertical space is scarce. */
+    CompactLandscape,
+
+    /** Tablets and unfolded foldables. */
+    Expanded,
 }
 
 @ThemePreviews

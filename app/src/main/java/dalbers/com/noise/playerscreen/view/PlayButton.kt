@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dalbers.com.noise.R
 import dalbers.com.noise.shared.ThemePreviews
@@ -51,6 +52,7 @@ fun PlayButton(
     playing: Boolean,
     timerText: String?,
     modifier: Modifier = Modifier,
+    size: Dp = 84.dp,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -89,7 +91,7 @@ fun PlayButton(
             shadowElevation = 4.dp,
             modifier =
                 Modifier
-                    .size(84.dp)
+                    .size(size)
                     .graphicsLayer {
                         scaleX = pulse.value
                         scaleY = pulse.value
@@ -105,7 +107,7 @@ fun PlayButton(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription =
                             stringResource(id = if (isPlaying) R.string.audio_pause else R.string.play_audio),
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(size * 4 / 7),
                     )
                 }
             }

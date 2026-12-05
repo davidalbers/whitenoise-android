@@ -26,7 +26,7 @@ fun VolumeControl(
     ) {
         Text(
             text = stringResource(id = R.string.volume_label),
-            modifier = Modifier.padding(end = 8.dp),
+            modifier = Modifier.padding(end = 16.dp),
             style = WhiteNoiseTypography.titleLarge,
         )
         Slider(

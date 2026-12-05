@@ -102,7 +102,7 @@ fun NoiseSelector(
 
     LazyRow(
         state = listState,
-        horizontalArrangement = Arrangement.spacedBy(ItemSpacing),
+        horizontalArrangement = Arrangement.spacedBy(ItemSpacing, Alignment.CenterHorizontally),
         contentPadding = PaddingValues(horizontal = ItemSpacing),
         modifier =
             modifier

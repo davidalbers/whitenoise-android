@@ -3,13 +3,13 @@ package dalbers.com.noise.audiocontrol
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import dalbers.com.noise.playerscreen.view.defaultOptions
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.util.Timer
 import java.util.TimerTask
@@ -39,17 +39,19 @@ const val FADE_MIN_VOLUME_PERCENT = .2f
 data class SoundState(
     val fadeEnabled: Boolean,
     val wavesIntensity: WavesIntensity,
-    val millisLeft: Long,
+    val timerMillisLeft: Long,
     val noiseType: NoiseType,
     val playing: Boolean,
     val volume: Float,
+    val timerLengthMillis: Long = 0L,
+    val customTimerMillis: Long? = null,
 ) {
     companion object {
         val default =
             SoundState(
                 fadeEnabled = false,
                 wavesIntensity = WavesIntensity.OFF,
-                millisLeft = 0L,
+                timerMillisLeft = 0L,
                 noiseType = NoiseType.WHITE,
                 playing = false,
                 volume = 1f,
@@ -79,11 +81,60 @@ class AudioController @Inject constructor(
     private val handler = Handler(looper)
 
     fun setNoiseType(noiseType: NoiseType) {
+        userPreferences.lastUsedColor = noiseType
+        applyNoiseType(noiseType)
+    }
+
+    fun setFade(enabled: Boolean) {
+        userPreferences.lastUsedFade = enabled
+        applyFade(enabled)
+    }
+
+    fun setWavesIntensity(intensity: WavesIntensity) {
+        userPreferences.wavesIntensity = intensity
+        applyWavesIntensity(intensity)
+    }
+
+    fun setVolume(volume: Float) {
+        userPreferences.lastUsedVolume = volume
+        applyVolume(volume)
+    }
+
+    fun setNewTimer(millis: Long) {
+        userPreferences.timerEnabled = millis > 0L
+        if (millis > 0L) {
+            userPreferences.lastTimerTimeMillis = millis
+            if (millis !in defaultOptions) {
+                userPreferences.customTimerMillis = millis
+                _stateFlow.value = _stateFlow.value.copy(customTimerMillis = millis)
+            }
+        }
+        applyTimer(millis)
+    }
+
+    fun restoreSavedTimer() {
+        val state = _stateFlow.value
+        if (state.timerMillisLeft == 0L && !state.playing && userPreferences.timerEnabled) {
+            applyTimer(userPreferences.lastTimerTimeMillis)
+        }
+    }
+
+    private fun restoreSavedSettings() {
+        applyNoiseType(userPreferences.lastUsedColor)
+        applyVolume(userPreferences.lastUsedVolume)
+        applyWavesIntensity(userPreferences.wavesIntensity)
+        applyFade(userPreferences.lastUsedFade)
+        _stateFlow.value =
+            _stateFlow.value.copy(customTimerMillis = userPreferences.customTimerMillis.takeIf { it > 0L })
+        restoreSavedTimer()
+    }
+
+    private fun applyNoiseType(noiseType: NoiseType) {
         _stateFlow.value = _stateFlow.value.copy(noiseType = noiseType)
         setFile(noiseType)
     }
 
-    fun setFade(fadeEnabled: Boolean) {
+    private fun applyFade(fadeEnabled: Boolean) {
         _stateFlow.value = _stateFlow.value.copy(fadeEnabled = fadeEnabled)
         if (!fadeEnabled) {
             if (!_stateFlow.value.wavesIntensity.enabled) {
@@ -94,7 +145,7 @@ class AudioController @Inject constructor(
         }
     }
 
-    fun setWavesIntensity(intensity: WavesIntensity) {
+    private fun applyWavesIntensity(intensity: WavesIntensity) {
         _stateFlow.value = _stateFlow.value.copy(wavesIntensity = intensity)
         waveMinVolume = _stateFlow.value.volume * intensity.minVolumePercent
         if (!intensity.enabled) {
@@ -122,7 +173,7 @@ class AudioController @Inject constructor(
      */
     private var maxVolume = 1.0f
 
-    fun setVolume(volume: Float) {
+    private fun applyVolume(volume: Float) {
         maxVolume = volume
         this.volume = volume
         fadeMinVolume = volume * FADE_MIN_VOLUME_PERCENT
@@ -152,7 +203,7 @@ class AudioController @Inject constructor(
                 onAudioFocusChange(it)
             }
         }
-        setNoiseType(_stateFlow.value.noiseType)
+        restoreSavedSettings()
     }
 
     fun tick() {
@@ -193,23 +244,30 @@ class AudioController @Inject constructor(
         }
     }
 
+    fun resumeTimer() {
+        applyTimer(_stateFlow.value.timerMillisLeft, _stateFlow.value.timerLengthMillis)
+    }
+
     /**
      * Set a CountDownTimer for playing audio.
      * @param millis time to play audio, in ms
      */
-    fun setTimer(millis: Long) {
-        _stateFlow.value = _stateFlow.value.copy(millisLeft = millis)
+    private fun applyTimer(
+        millis: Long,
+        lengthMillis: Long = millis,
+    ) {
+        _stateFlow.value = _stateFlow.value.copy(timerMillisLeft = millis, timerLengthMillis = lengthMillis)
         decreaseLength = millis
         countDownTimer?.cancel()
         if (millis == 0L) return
         countDownTimer =
             object : CountDownTimer(millis, 1000) {
                 override fun onTick(millisUntilFinished: Long) {
-                    _stateFlow.value = _stateFlow.value.copy(millisLeft = millisUntilFinished)
+                    _stateFlow.value = _stateFlow.value.copy(timerMillisLeft = millisUntilFinished)
                 }
 
                 override fun onFinish() {
-                    _stateFlow.value = _stateFlow.value.copy(millisLeft = 0)
+                    _stateFlow.value = _stateFlow.value.copy(timerMillisLeft = 0)
                     pause()
                 }
             }.apply {
@@ -232,7 +290,7 @@ class AudioController @Inject constructor(
     fun stopTimer() {
         cancelTimer()
         decreaseLength = -1
-        _stateFlow.value = _stateFlow.value.copy(millisLeft = 0)
+        _stateFlow.value = _stateFlow.value.copy(timerMillisLeft = 0)
     }
 
     private fun fadeForTick() {

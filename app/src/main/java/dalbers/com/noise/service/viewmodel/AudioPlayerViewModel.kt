@@ -85,7 +85,7 @@ class AudioPlayerViewModel @Inject constructor(
             }
             NotificationAction.PLAY_ACTION -> {
                 audioController.play()
-                audioController.setTimer(audioController.stateFlow.value.millisLeft)
+                audioController.resumeTimer()
             }
             NotificationAction.CLOSE_ACTION -> {
                 notificationEnabled = false

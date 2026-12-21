@@ -58,72 +58,35 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `init applies saved preferences to the audio controller`() {
-        every { userPreferences.lastUsedColor } returns NoiseType.PINK
-        every { userPreferences.lastUsedVolume } returns 0.5f
-        every { userPreferences.wavesIntensity } returns WavesIntensity.HIGH
-        every { userPreferences.lastUsedFade } returns true
-
+    fun `init restores the saved timer if nothing is running`() {
         createViewModel()
 
-        verify { audioController.setNoiseType(NoiseType.PINK) }
-        verify { audioController.setVolume(0.5f) }
-        verify { audioController.setWavesIntensity(WavesIntensity.HIGH) }
-        verify { audioController.setFade(true) }
+        verify { audioController.restoreSavedTimer() }
     }
 
     @Test
-    fun `init resumes a saved timer when timer was enabled`() {
-        every { userPreferences.lastTimerTimeMillis } returns 60_000L
-        every { userPreferences.timerEnabled } returns true
+    fun `shows a timer with its full length and time left`() {
+        val viewModel =
+            createViewModel(SoundState.default.copy(timerMillisLeft = 30_000L, timerLengthMillis = 60_000L))
 
-        createViewModel()
-
-        verify { audioController.setTimer(60_000L) }
-    }
-
-    @Test
-    fun `init does not set a timer when no timer was saved`() {
-        every { userPreferences.lastTimerTimeMillis } returns 0L
-        every { userPreferences.timerEnabled } returns true
-
-        createViewModel()
-
-        verify(exactly = 0) { audioController.setTimer(any()) }
-    }
-
-    @Test
-    fun `init does not set a timer when timer was disabled`() {
-        every { userPreferences.lastTimerTimeMillis } returns 60_000L
-        every { userPreferences.timerEnabled } returns false
-
-        createViewModel()
-
-        verify(exactly = 0) { audioController.setTimer(any()) }
-    }
-
-    @Test
-    fun `init shows a restored timer as saved`() {
-        every { userPreferences.lastTimerTimeMillis } returns 60_000L
-        every { userPreferences.timerEnabled } returns true
-        every { audioController.setTimer(60_000L) } answers {
-            audioControllerStateFlow.value = audioControllerStateFlow.value.copy(millisLeft = 60_000L)
-        }
-
-        val viewModel = createViewModel()
-
-        assertEquals(TimerState.Set(60_000L, "0:01:00"), viewModel.playerScreenState.value?.timerState)
-    }
-
-    @Test
-    fun `init keeps a timer that is already running instead of restarting it`() {
-        every { userPreferences.lastTimerTimeMillis } returns 60_000L
-        every { userPreferences.timerEnabled } returns true
-
-        val viewModel = createViewModel(SoundState.default.copy(playing = true, millisLeft = 30_000L))
-
-        verify(exactly = 0) { audioController.setTimer(any()) }
         assertEquals(TimerState.Set(60_000L, "0:00:30"), viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `a timer set elsewhere shows up with its new length`() {
+        val viewModel = createViewModel(SoundState.default.copy(timerMillisLeft = 60_000L, timerLengthMillis = 60_000L))
+
+        audioControllerStateFlow.value =
+            audioControllerStateFlow.value.copy(timerMillisLeft = 35 * 60_000L, timerLengthMillis = 35 * 60_000L)
+
+        assertEquals(TimerState.Set(35 * 60_000L, "0:35:00"), viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `shows the custom timer from the audio controller`() {
+        val viewModel = createViewModel(SoundState.default.copy(customTimerMillis = 90 * 60_000L))
+
+        assertEquals(90 * 60_000L, viewModel.playerScreenState.value?.customTimerMillis)
     }
 
     @Test
@@ -137,7 +100,7 @@ class PlayerScreenViewModelTest {
                 volume = 0.3f,
                 wavesIntensity = WavesIntensity.LOW,
                 fadeEnabled = true,
-                millisLeft = 5_000L,
+                timerMillisLeft = 5_000L,
             )
 
         val state = viewModel.playerScreenState.value
@@ -149,76 +112,57 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `changeNoiseType persists the preference and updates the audio controller`() {
+    fun `changeNoiseType updates the audio controller`() {
         val viewModel = createViewModel()
 
         viewModel.changeNoiseType(NoiseType.BROWN)
 
-        verify { userPreferences.lastUsedColor = NoiseType.BROWN }
         verify { audioController.setNoiseType(NoiseType.BROWN) }
     }
 
     @Test
-    fun `toggleFade persists the preference and updates the audio controller`() {
+    fun `toggleFade updates the audio controller`() {
         val viewModel = createViewModel()
 
         viewModel.toggleFade(true)
 
-        verify { userPreferences.lastUsedFade = true }
         verify { audioController.setFade(true) }
     }
 
     @Test
-    fun `changeWavesIntensity persists the preference and updates the audio controller`() {
+    fun `changeWavesIntensity updates the audio controller`() {
         val viewModel = createViewModel()
 
         viewModel.changeWavesIntensity(WavesIntensity.MEDIUM)
 
-        verify { userPreferences.wavesIntensity = WavesIntensity.MEDIUM }
         verify { audioController.setWavesIntensity(WavesIntensity.MEDIUM) }
     }
 
     @Test
-    fun `changeVolume persists the preference and updates the audio controller`() {
+    fun `changeVolume updates the audio controller`() {
         val viewModel = createViewModel()
 
         viewModel.changeVolume(0.7f)
 
-        verify { userPreferences.lastUsedVolume = 0.7f }
         verify { audioController.setVolume(0.7f) }
     }
 
     @Test
-    fun `init loads the saved custom timer`() {
-        every { userPreferences.customTimerMillis } returns (90 * 60_000L)
-
-        val viewModel = createViewModel()
-
-        assertEquals(90 * 60_000L, viewModel.playerScreenState.value?.customTimerMillis)
-    }
-
-    @Test
-    fun `selectTimerPreset starts the timer and persists it`() {
+    fun `selectTimerPreset sets the timer`() {
         val viewModel = createViewModel()
 
         viewModel.selectTimerPreset(15 * 60_000L)
 
-        verify { audioController.setTimer(15 * 60_000L) }
-        verify { userPreferences.lastTimerTimeMillis = 15 * 60_000L }
-        verify { userPreferences.timerEnabled = true }
-        assertEquals(TimerState.Set(15 * 60_000L, "0:15:00"), viewModel.playerScreenState.value?.timerState)
+        verify { audioController.setNewTimer(15 * 60_000L) }
     }
 
     @Test
     fun `selectTimerPreset null turns the timer off`() {
         val viewModel = createViewModel()
-        viewModel.selectTimerPreset(15 * 60_000L)
 
         viewModel.selectTimerPreset(null)
 
-        verify { audioController.setTimer(0) }
-        verify { userPreferences.timerEnabled = false }
-        assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
+        verify { audioController.setNewTimer(0L) }
     }
 
     @Test
@@ -255,33 +199,15 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `setTimer commits a custom value, saves it as the custom chip, and hides the picker`() {
+    fun `setTimer commits the picked value and hides the picker`() {
         val viewModel = createViewModel()
         viewModel.openCustomTimer()
         viewModel.updateTimer(45)
 
         viewModel.setTimer()
 
-        val state = viewModel.playerScreenState.value
-        assertFalse(state?.showTimerPicker == true)
-        assertEquals(TimerState.Set(45 * 60_000L, "0:45:00"), state?.timerState)
-        assertEquals(45 * 60_000L, state?.customTimerMillis)
-        verify { audioController.setTimer(45 * 60_000L) }
-        verify { userPreferences.lastTimerTimeMillis = 45 * 60_000L }
-        verify { userPreferences.customTimerMillis = 45 * 60_000L }
-        verify { userPreferences.timerEnabled = true }
-    }
-
-    @Test
-    fun `setTimer with a standard duration does not replace the custom chip`() {
-        val viewModel = createViewModel()
-        viewModel.openCustomTimer()
-        viewModel.updateTimer(30)
-
-        viewModel.setTimer()
-
-        verify(exactly = 0) { userPreferences.customTimerMillis = any() }
-        assertEquals(TimerState.Set(30 * 60_000L, "0:30:00"), viewModel.playerScreenState.value?.timerState)
+        assertFalse(viewModel.playerScreenState.value?.showTimerPicker == true)
+        verify { audioController.setNewTimer(45 * 60_000L) }
     }
 
     @Test
@@ -291,8 +217,7 @@ class PlayerScreenViewModelTest {
 
         viewModel.setTimer()
 
-        verify { userPreferences.timerEnabled = false }
-        assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
+        verify { audioController.setNewTimer(0L) }
     }
 
     @Test
@@ -301,13 +226,12 @@ class PlayerScreenViewModelTest {
 
         viewModel.setTimer()
 
-        verify(exactly = 0) { audioController.setTimer(any()) }
+        verify(exactly = 0) { audioController.setNewTimer(any()) }
     }
 
     @Test
     fun `dismissTimerPicker hides the picker and leaves the timer alone`() {
-        val viewModel = createViewModel()
-        viewModel.selectTimerPreset(15 * 60_000L)
+        val viewModel = createViewModel(SoundState.default.copy(timerMillisLeft = 15 * 60_000L, timerLengthMillis = 15 * 60_000L))
         viewModel.openCustomTimer()
 
         viewModel.dismissTimerPicker()
@@ -315,18 +239,17 @@ class PlayerScreenViewModelTest {
         val state = viewModel.playerScreenState.value
         assertFalse(state?.showTimerPicker == true)
         assertEquals(TimerState.Set(15 * 60_000L, "0:15:00"), state?.timerState)
-        verify(exactly = 0) { userPreferences.timerEnabled = false }
+        verify(exactly = 0) { audioController.setNewTimer(any()) }
     }
 
     @Test
     fun `timer display counts down with the audio controller and resets when it finishes`() {
-        val viewModel = createViewModel()
-        viewModel.selectTimerPreset(60_000L)
+        val viewModel = createViewModel(SoundState.default.copy(timerMillisLeft = 60_000L, timerLengthMillis = 60_000L))
 
-        audioControllerStateFlow.value = audioControllerStateFlow.value.copy(millisLeft = 59_000L)
+        audioControllerStateFlow.value = audioControllerStateFlow.value.copy(timerMillisLeft = 59_000L)
         assertEquals(TimerState.Set(60_000L, "0:00:59"), viewModel.playerScreenState.value?.timerState)
 
-        audioControllerStateFlow.value = audioControllerStateFlow.value.copy(millisLeft = 0L)
+        audioControllerStateFlow.value = audioControllerStateFlow.value.copy(timerMillisLeft = 0L)
         assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
     }
 

@@ -110,12 +110,12 @@ class AudioPlayerViewModelTest {
 
     @Test
     fun `handleNotificationAction PLAY_ACTION plays and resumes the remaining timer`() {
-        val viewModel = createViewModel(SoundState.default.copy(millisLeft = 12_345L))
+        val viewModel = createViewModel()
 
         viewModel.handleNotificationAction(NotificationAction.PLAY_ACTION)
 
         verify { audioController.play() }
-        verify { audioController.setTimer(12_345L) }
+        verify { audioController.resumeTimer() }
     }
 
     @Test

@@ -58,13 +58,6 @@ class PlayerScreenViewModelTest {
     }
 
     @Test
-    fun `init restores the saved timer if nothing is running`() {
-        createViewModel()
-
-        verify { audioController.restoreSavedTimer() }
-    }
-
-    @Test
     fun `shows a timer with its full length and time left`() {
         val viewModel =
             createViewModel(SoundState.default.copy(timerMillisLeft = 30_000L, timerLengthMillis = 60_000L))

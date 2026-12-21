@@ -1,16 +1,20 @@
 package dalbers.com.noise.audiocontrol
 
+import android.os.Looper
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
 import io.mockk.every
 import io.mockk.verify
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class AudioControllerTest {
@@ -20,6 +24,8 @@ class AudioControllerTest {
     private val state get() = controller.stateFlow.value
 
     private fun minutes(minutes: Int) = minutes * 60_000L
+
+    private fun idleFor(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
     @Test
     fun `starts with the saved settings`() {
@@ -52,29 +58,6 @@ class AudioControllerTest {
 
         assertEquals(0L, state.timerMillisLeft)
         assertNull(state.customTimerMillis)
-    }
-
-    @Test
-    fun `restoring the saved timer when idle brings back a finished timer`() {
-        controller.setNewTimer(minutes(30))
-        controller.stopTimer()
-        every { preferences.timerEnabled } returns true
-        every { preferences.lastTimerTimeMillis } returns minutes(30)
-
-        controller.restoreSavedTimer()
-
-        assertEquals(minutes(30), state.timerMillisLeft)
-    }
-
-    @Test
-    fun `restoring the saved timer leaves a running timer alone`() {
-        controller.setNewTimer(minutes(10))
-        every { preferences.timerEnabled } returns true
-        every { preferences.lastTimerTimeMillis } returns minutes(30)
-
-        controller.restoreSavedTimer()
-
-        assertEquals(minutes(10), state.timerMillisLeft)
     }
 
     @Test
@@ -136,12 +119,56 @@ class AudioControllerTest {
     }
 
     @Test
-    fun `resuming the timer keeps its length and does not save it`() {
+    fun `pausing holds the timer and playing resumes it`() {
+        controller.setNewTimer(minutes(10))
+        controller.play()
+        idleFor(minutes(2))
+        val leftWhenPaused = state.timerMillisLeft
+
+        controller.pause()
+        idleFor(minutes(2))
+        assertEquals(leftWhenPaused, state.timerMillisLeft)
+        assertEquals(minutes(10), state.timerLengthMillis)
+
+        controller.play()
+        idleFor(minutes(1))
+        assertTrue(state.timerMillisLeft < leftWhenPaused)
+        assertEquals(minutes(10), state.timerLengthMillis)
+    }
+
+    @Test
+    fun `when the timer finishes it pauses and resets to the saved timer`() {
+        every { preferences.timerEnabled } returns true
+        every { preferences.lastTimerTimeMillis } returns minutes(5)
+        controller.play()
+
+        idleFor(minutes(6))
+
+        assertFalse(state.playing)
+        assertFalse(player.playing)
+        assertEquals(minutes(5), state.timerMillisLeft)
+    }
+
+    @Test
+    fun `resetting the timer goes back to the saved timer`() {
         controller.setNewTimer(minutes(30))
+        controller.play()
+        idleFor(minutes(8))
+        every { preferences.timerEnabled } returns true
+        every { preferences.lastTimerTimeMillis } returns minutes(30)
 
-        controller.resumeTimer()
+        controller.resetTimer()
 
-        assertEquals(minutes(30), state.timerLengthMillis)
-        verify(exactly = 1) { preferences.lastTimerTimeMillis = any() }
+        assertEquals(minutes(30), state.timerMillisLeft)
+    }
+
+    @Test
+    fun `resetting the timer with the timer disabled turns it off`() {
+        controller.setNewTimer(minutes(10))
+        every { preferences.timerEnabled } returns false
+
+        controller.resetTimer()
+
+        assertEquals(0L, state.timerMillisLeft)
     }
 }

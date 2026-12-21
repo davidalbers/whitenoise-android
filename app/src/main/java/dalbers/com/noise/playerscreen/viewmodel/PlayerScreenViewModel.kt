@@ -25,8 +25,6 @@ class PlayerScreenViewModel @Inject constructor(
     val playerScreenState: LiveData<PlayerScreenState> = _playerScreenState
 
     init {
-        audioController.restoreSavedTimer()
-
         viewModelScope.launch {
             audioController.stateFlow.collect {
                 _playerScreenState.value = mapSoundStateToPlayerScreenState(it)

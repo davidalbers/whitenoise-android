@@ -99,34 +99,32 @@ class AudioPlayerViewModelTest {
     }
 
     @Test
-    fun `handleNotificationAction PAUSE_ACTION pauses and cancels the timer`() {
+    fun `handleNotificationAction PAUSE_ACTION pauses`() {
         val viewModel = createViewModel()
 
         viewModel.handleNotificationAction(NotificationAction.PAUSE_ACTION)
 
         verify { audioController.pause() }
-        verify { audioController.cancelTimer() }
     }
 
     @Test
-    fun `handleNotificationAction PLAY_ACTION plays and resumes the remaining timer`() {
+    fun `handleNotificationAction PLAY_ACTION plays`() {
         val viewModel = createViewModel()
 
         viewModel.handleNotificationAction(NotificationAction.PLAY_ACTION)
 
         verify { audioController.play() }
-        verify { audioController.resumeTimer() }
     }
 
     @Test
-    fun `handleNotificationAction CLOSE_ACTION pauses, stops the timer and hides the player`() {
+    fun `handleNotificationAction CLOSE_ACTION pauses, resets the timer and hides the player`() {
         val viewModel = createViewModel(SoundState.default.copy(playing = true))
         viewModel.enableNotification()
 
         viewModel.handleNotificationAction(NotificationAction.CLOSE_ACTION)
 
         verify { audioController.pause() }
-        verify { audioController.stopTimer() }
+        verify { audioController.resetTimer() }
         assertEquals(AudioPlayerScreenState.Hidden, viewModel.stateLiveData.value)
     }
 

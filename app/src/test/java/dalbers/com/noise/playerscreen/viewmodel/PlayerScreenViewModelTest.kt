@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,7 +63,7 @@ class PlayerScreenViewModelTest {
         val viewModel =
             createViewModel(SoundState.default.copy(timerMillisLeft = 30_000L, timerLengthMillis = 60_000L))
 
-        assertEquals(TimerState.Set(60_000L, "0:00:30"), viewModel.playerScreenState.value?.timerState)
+        assertEquals(TimerState.Set(60_000L), viewModel.playerScreenState.value?.timerState)
     }
 
     @Test
@@ -72,7 +73,7 @@ class PlayerScreenViewModelTest {
         audioControllerStateFlow.value =
             audioControllerStateFlow.value.copy(timerMillisLeft = 35 * 60_000L, timerLengthMillis = 35 * 60_000L)
 
-        assertEquals(TimerState.Set(35 * 60_000L, "0:35:00"), viewModel.playerScreenState.value?.timerState)
+        assertEquals(TimerState.Set(35 * 60_000L), viewModel.playerScreenState.value?.timerState)
     }
 
     @Test
@@ -231,18 +232,38 @@ class PlayerScreenViewModelTest {
 
         val state = viewModel.playerScreenState.value
         assertFalse(state?.showTimerPicker == true)
-        assertEquals(TimerState.Set(15 * 60_000L, "0:15:00"), state?.timerState)
+        assertEquals(TimerState.Set(15 * 60_000L), state?.timerState)
         verify(exactly = 0) { audioController.setNewTimer(any()) }
     }
 
     @Test
-    fun `timer display counts down with the audio controller and resets when it finishes`() {
-        val viewModel = createViewModel(SoundState.default.copy(timerMillisLeft = 60_000L, timerLengthMillis = 60_000L))
+    fun `countdown counts down while playing`() {
+        val viewModel =
+            createViewModel(SoundState.default.copy(playing = true, timerMillisLeft = 60_000L, timerLengthMillis = 60_000L))
+        assertEquals("0:01:00", viewModel.playerScreenState.value?.countdownText)
 
         audioControllerStateFlow.value = audioControllerStateFlow.value.copy(timerMillisLeft = 59_000L)
-        assertEquals(TimerState.Set(60_000L, "0:00:59"), viewModel.playerScreenState.value?.timerState)
 
-        audioControllerStateFlow.value = audioControllerStateFlow.value.copy(timerMillisLeft = 0L)
+        assertEquals("0:00:59", viewModel.playerScreenState.value?.countdownText)
+        assertEquals(TimerState.Set(60_000L), viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `no countdown while paused, even with a timer set`() {
+        val viewModel =
+            createViewModel(SoundState.default.copy(playing = true, timerMillisLeft = 30_000L, timerLengthMillis = 60_000L))
+
+        audioControllerStateFlow.value = audioControllerStateFlow.value.copy(playing = false)
+
+        assertNull(viewModel.playerScreenState.value?.countdownText)
+        assertEquals(TimerState.Set(60_000L), viewModel.playerScreenState.value?.timerState)
+    }
+
+    @Test
+    fun `no countdown while playing without a timer`() {
+        val viewModel = createViewModel(SoundState.default.copy(playing = true))
+
+        assertNull(viewModel.playerScreenState.value?.countdownText)
         assertEquals(TimerState.Off, viewModel.playerScreenState.value?.timerState)
     }
 

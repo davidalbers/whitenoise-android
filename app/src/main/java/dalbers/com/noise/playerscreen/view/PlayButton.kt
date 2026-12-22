@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,11 +24,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,12 +42,12 @@ private const val PULSE_SCALE = 1.05f
 
 /**
  * Large round play/pause button with the timer countdown underneath, matching iOS.
- * The button gently pulses while playing; the countdown only shows while playing with a timer set.
+ * The button gently pulses while playing. [countdownText] fades in and out as it becomes set or null.
  */
 @Composable
 fun PlayButton(
     playing: Boolean,
-    timerText: String?,
+    countdownText: String?,
     modifier: Modifier = Modifier,
     size: Dp = 84.dp,
     onClick: () -> Unit,
@@ -67,11 +64,6 @@ fun PlayButton(
             pulse.animateTo(1f, tween(300))
         }
     }
-    val timerAlpha by animateFloatAsState(
-        targetValue = if (playing && timerText != null) 1f else 0f,
-        animationSpec = tween(400),
-        label = "timerAlpha",
-    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -112,12 +104,20 @@ fun PlayButton(
                 }
             }
         }
-        Text(
-            text = timerText.orEmpty(),
-            style = WhiteNoiseTypography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.height(20.dp).alpha(timerAlpha),
-        )
+        AnimatedContent(
+            targetState = countdownText,
+            contentKey = { it != null },
+            transitionSpec = { (fadeIn(tween(400)) togetherWith fadeOut(tween(400))).using(null) },
+            contentAlignment = Alignment.Center,
+            label = "countdown",
+            modifier = Modifier.height(20.dp),
+        ) { text ->
+            Text(
+                text = text.orEmpty(),
+                style = WhiteNoiseTypography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -126,7 +126,7 @@ fun PlayButton(
 private fun PlayButtonPausedPreview() {
     WhiteNoiseTheme {
         Surface {
-            PlayButton(playing = false, timerText = null) {}
+            PlayButton(playing = false, countdownText = null) {}
         }
     }
 }
@@ -136,7 +136,7 @@ private fun PlayButtonPausedPreview() {
 private fun PlayButtonPlayingPreview() {
     WhiteNoiseTheme {
         Surface {
-            PlayButton(playing = true, timerText = "0:14:59") {}
+            PlayButton(playing = true, countdownText = "0:14:59") {}
         }
     }
 }

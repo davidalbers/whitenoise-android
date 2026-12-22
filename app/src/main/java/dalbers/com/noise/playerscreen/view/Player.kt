@@ -153,7 +153,7 @@ private fun PlayerPreview() {
                         wavesIntensity = WavesIntensity.LOW,
                         fadeEnabled = true,
                         volume = 0.7f,
-                        timerState = TimerState.Set(durationMillis = 30 * 60_000L, displayedTime = "29:59"),
+                        timerState = TimerState.Set(durationMillis = 30 * 60_000L),
                     ),
                 modifier = Modifier.padding(vertical = 16.dp),
                 noiseTypeChanged = {},

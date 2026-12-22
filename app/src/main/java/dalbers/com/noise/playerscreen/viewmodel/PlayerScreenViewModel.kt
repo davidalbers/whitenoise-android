@@ -42,14 +42,11 @@ class PlayerScreenViewModel @Inject constructor(
             volume = soundState.volume,
             customTimerMillis = soundState.customTimerMillis,
             timerState =
-                if (soundState.timerMillisLeft > 0L) {
-                    TimerState.Set(
-                        durationMillis = soundState.timerLengthMillis,
-                        displayedTime = soundState.timerMillisLeft.millisToTimerState(),
-                    )
-                } else {
-                    TimerState.Off
-                },
+                if (soundState.timerMillisLeft > 0L) TimerState.Set(soundState.timerLengthMillis) else TimerState.Off,
+            countdownText =
+                soundState.timerMillisLeft
+                    .takeIf { soundState.playing && it > 0L }
+                    ?.millisToTimerState(),
         )
     }
 

@@ -15,6 +15,7 @@ data class PlayerScreenState(
     val showTimerPicker: Boolean,
     val timerPickerState: TimerPickerState,
     val playing: Boolean,
+    val countdownText: String?,
 ) {
     companion object {
         val default =
@@ -28,6 +29,7 @@ data class PlayerScreenState(
                 timerPickerState = TimerPickerState.zero,
                 volume = 1f,
                 playing = false,
+                countdownText = null,
             )
     }
 }

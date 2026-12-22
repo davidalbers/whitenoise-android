@@ -29,7 +29,6 @@ sealed interface TimerState {
 
     data class Set(
         val durationMillis: Long,
-        val displayedTime: String,
     ) : TimerState
 }
 
@@ -124,7 +123,7 @@ private fun TimerSelectorCustomPreview() {
     WhiteNoiseTheme {
         Surface {
             TimerSelector(
-                timerState = TimerState.Set(durationMillis = 90 * MINUTE_MILLIS, displayedTime = "1:23:45"),
+                timerState = TimerState.Set(durationMillis = 90 * MINUTE_MILLIS),
                 customTimerMillis = 90 * MINUTE_MILLIS,
                 onSelectPreset = {},
                 onCustomClicked = {},

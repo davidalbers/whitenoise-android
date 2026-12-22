@@ -102,7 +102,6 @@ private fun PlayerScreenContent(
                     maxWidth >= ExpandedWidth -> PlayerLayout.Expanded
                     else -> PlayerLayout.Compact
                 }
-            val timerText = (state.timerState as? TimerState.Set)?.displayedTime
             Player(
                 state = state,
                 layout = layout,
@@ -120,7 +119,7 @@ private fun PlayerScreenContent(
             )
             PlayButton(
                 playing = state.playing,
-                timerText = timerText,
+                countdownText = state.countdownText,
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -173,7 +172,7 @@ private fun PlayerScreenLayoutsPreview() {
                     wavesIntensity = WavesIntensity.LOW,
                     fadeEnabled = true,
                     volume = 0.7f,
-                    timerState = TimerState.Set(durationMillis = 15 * 60_000L, displayedTime = "14:59"),
+                    timerState = TimerState.Set(durationMillis = 15 * 60_000L),
                 ),
             onSettingsClicked = {},
             noiseTypeChanged = {},

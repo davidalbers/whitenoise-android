@@ -3,13 +3,13 @@ package dalbers.com.noise.audiocontrol
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import dalbers.com.noise.playerscreen.view.defaultOptions
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.util.Timer
 import java.util.TimerTask
@@ -25,10 +25,7 @@ import kotlin.math.min
  */
 const val TICK_PERIOD: Long = 100
 
-/**
- * Use this instead of decreaseLength if no timer exists.
- */
-val DEFAULT_DECREASE_LENGTH = TimeUnit.HOURS.toMillis(1)
+val DEFAULT_FADE_LENGTH = TimeUnit.HOURS.toMillis(1)
 
 /**
  * If using fade, the min volume will be the max multiplied by this value.
@@ -39,17 +36,19 @@ const val FADE_MIN_VOLUME_PERCENT = .2f
 data class SoundState(
     val fadeEnabled: Boolean,
     val wavesIntensity: WavesIntensity,
-    val millisLeft: Long,
+    val timerMillisLeft: Long,
     val noiseType: NoiseType,
     val playing: Boolean,
     val volume: Float,
+    val timerLengthMillis: Long = 0L,
+    val customTimerMillis: Long? = null,
 ) {
     companion object {
         val default =
             SoundState(
                 fadeEnabled = false,
                 wavesIntensity = WavesIntensity.OFF,
-                millisLeft = 0L,
+                timerMillisLeft = 0L,
                 noiseType = NoiseType.WHITE,
                 playing = false,
                 volume = 1f,
@@ -79,12 +78,59 @@ class AudioController @Inject constructor(
     private val handler = Handler(looper)
 
     fun setNoiseType(noiseType: NoiseType) {
+        userPreferences.lastUsedColor = noiseType
+        applyNoiseType(noiseType)
+    }
+
+    fun setFade(enabled: Boolean) {
+        userPreferences.lastUsedFade = enabled
+        applyFade(enabled)
+    }
+
+    fun setWavesIntensity(intensity: WavesIntensity) {
+        userPreferences.wavesIntensity = intensity
+        applyWavesIntensity(intensity)
+    }
+
+    fun setVolume(volume: Float) {
+        userPreferences.lastUsedVolume = volume
+        applyVolume(volume)
+    }
+
+    fun setNewTimer(millis: Long) {
+        userPreferences.timerEnabled = millis > 0L
+        if (millis > 0L) {
+            userPreferences.lastTimerTimeMillis = millis
+            if (millis !in defaultOptions) {
+                userPreferences.customTimerMillis = millis
+                _stateFlow.value = _stateFlow.value.copy(customTimerMillis = millis)
+            }
+        }
+        applyTimer(millis)
+    }
+
+    fun resetTimer() {
+        applyTimer(if (userPreferences.timerEnabled) userPreferences.lastTimerTimeMillis else 0L)
+    }
+
+    private fun restoreSavedSettings() {
+        applyNoiseType(userPreferences.lastUsedColor)
+        applyVolume(userPreferences.lastUsedVolume)
+        applyWavesIntensity(userPreferences.wavesIntensity)
+        applyFade(userPreferences.lastUsedFade)
+        _stateFlow.value =
+            _stateFlow.value.copy(customTimerMillis = userPreferences.customTimerMillis.takeIf { it > 0L })
+        resetTimer()
+    }
+
+    private fun applyNoiseType(noiseType: NoiseType) {
         _stateFlow.value = _stateFlow.value.copy(noiseType = noiseType)
         setFile(noiseType)
     }
 
-    fun setFade(fadeEnabled: Boolean) {
+    private fun applyFade(fadeEnabled: Boolean) {
         _stateFlow.value = _stateFlow.value.copy(fadeEnabled = fadeEnabled)
+        resetFade()
         if (!fadeEnabled) {
             if (!_stateFlow.value.wavesIntensity.enabled) {
                 volume = _stateFlow.value.volume
@@ -94,7 +140,7 @@ class AudioController @Inject constructor(
         }
     }
 
-    fun setWavesIntensity(intensity: WavesIntensity) {
+    private fun applyWavesIntensity(intensity: WavesIntensity) {
         _stateFlow.value = _stateFlow.value.copy(wavesIntensity = intensity)
         waveMinVolume = _stateFlow.value.volume * intensity.minVolumePercent
         if (!intensity.enabled) {
@@ -108,12 +154,17 @@ class AudioController @Inject constructor(
      */
     private var oscillatePeriod: Int = 8000
 
+    private var fadeTicksLeft = 0L
+
     /**
-     * Value for how long the sound will be decreasing.
-     * It should go from max to min in this time period.
-     * Ideally, this is == timer time.
+     *  TODO: Figure out a better solution to this.
+     *  This is needed because we use ticks for fade and CountDownTimer for the timer.
      */
-    private var decreaseLength: Long = -1
+    private var fadeSyncedAtTimerMillisLeft: Long? = null
+
+    private fun resetFade() {
+        fadeSyncedAtTimerMillisLeft = null
+    }
 
     /**
      * Value for the maximum allowable volume given the current state.
@@ -122,9 +173,10 @@ class AudioController @Inject constructor(
      */
     private var maxVolume = 1.0f
 
-    fun setVolume(volume: Float) {
+    private fun applyVolume(volume: Float) {
         maxVolume = volume
         this.volume = volume
+        resetFade()
         fadeMinVolume = volume * FADE_MIN_VOLUME_PERCENT
         waveMinVolume = volume * _stateFlow.value.wavesIntensity.minVolumePercent
         oscillatingDown = true
@@ -152,7 +204,7 @@ class AudioController @Inject constructor(
                 onAudioFocusChange(it)
             }
         }
-        setNoiseType(_stateFlow.value.noiseType)
+        restoreSavedSettings()
     }
 
     fun tick() {
@@ -179,13 +231,15 @@ class AudioController @Inject constructor(
         volume = _stateFlow.value.volume
         maxVolume = volume
         player.setVolume(maxVolume)
+        resetFade()
+        stopCountdown()
         audioFocusManager.abandon()
     }
 
     fun play() {
         player.play()
-        countDownTimer?.start()
         _stateFlow.value = _stateFlow.value.copy(playing = true)
+        startCountdown()
         if (!userPreferences.playOver()) {
             // every time we start playing, we have to request audio focus and listen for other
             // apps also listening for focus with the focusChangeListener
@@ -193,46 +247,31 @@ class AudioController @Inject constructor(
         }
     }
 
-    /**
-     * Set a CountDownTimer for playing audio.
-     * @param millis time to play audio, in ms
-     */
-    fun setTimer(millis: Long) {
-        _stateFlow.value = _stateFlow.value.copy(millisLeft = millis)
-        decreaseLength = millis
-        countDownTimer?.cancel()
-        if (millis == 0L) return
+    private fun applyTimer(millis: Long) {
+        _stateFlow.value = _stateFlow.value.copy(timerMillisLeft = millis, timerLengthMillis = millis)
+        if (_stateFlow.value.playing) startCountdown() else stopCountdown()
+    }
+
+    private fun startCountdown() {
+        stopCountdown()
+        val millisLeft = _stateFlow.value.timerMillisLeft
+        if (millisLeft == 0L) return
         countDownTimer =
-            object : CountDownTimer(millis, 1000) {
+            object : CountDownTimer(millisLeft, 1000) {
                 override fun onTick(millisUntilFinished: Long) {
-                    _stateFlow.value = _stateFlow.value.copy(millisLeft = millisUntilFinished)
+                    _stateFlow.value = _stateFlow.value.copy(timerMillisLeft = millisUntilFinished)
                 }
 
                 override fun onFinish() {
-                    _stateFlow.value = _stateFlow.value.copy(millisLeft = 0)
                     pause()
+                    resetTimer()
                 }
-            }.apply {
-                if (_stateFlow.value.playing) {
-                    start()
-                }
-            }
+            }.start()
     }
 
-    /**
-     * Cancel timer, but don't clear any data about it (e.g. time left).
-     */
-    fun cancelTimer() {
+    private fun stopCountdown() {
         countDownTimer?.cancel()
-    }
-
-    /**
-     * Cancel timer and clear any data about it (e.g. time left).
-     */
-    fun stopTimer() {
-        cancelTimer()
-        decreaseLength = -1
-        _stateFlow.value = _stateFlow.value.copy(millisLeft = 0)
+        countDownTimer = null
     }
 
     private fun fadeForTick() {
@@ -240,17 +279,20 @@ class AudioController @Inject constructor(
         volume = maxVolume
     }
 
-    /**
-     * Based on the minimum volume and clock interval, decrease the volume the appropriate amount
-     * for this clock tick.
-     */
     private fun fadeMaxVolumeForTick() {
-        if (maxVolume > fadeMinVolume) {
-            val actualDecreaseLength = if (decreaseLength == -1L) DEFAULT_DECREASE_LENGTH else decreaseLength
-            if (actualDecreaseLength == 0L) return
-            val delta = -1 * (_stateFlow.value.volume - fadeMinVolume) / (actualDecreaseLength / TICK_PERIOD)
-            maxVolume += delta
+        val millisLeft = _stateFlow.value.timerMillisLeft
+        if (millisLeft != fadeSyncedAtTimerMillisLeft) {
+            fadeTicksLeft = (if (millisLeft > 0L) millisLeft else DEFAULT_FADE_LENGTH) / TICK_PERIOD
+            fadeSyncedAtTimerMillisLeft = millisLeft
         }
+        if (maxVolume <= fadeMinVolume) return
+        maxVolume =
+            if (fadeTicksLeft <= 1L) {
+                fadeMinVolume
+            } else {
+                maxVolume - (maxVolume - fadeMinVolume) / fadeTicksLeft
+            }
+        fadeTicksLeft--
     }
 
     private fun waveAndFadeForTick() {

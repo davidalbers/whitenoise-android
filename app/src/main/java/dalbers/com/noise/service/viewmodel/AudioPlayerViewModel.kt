@@ -79,18 +79,12 @@ class AudioPlayerViewModel @Inject constructor(
 
     fun handleNotificationAction(notificationAction: NotificationAction) {
         when (notificationAction) {
-            NotificationAction.PAUSE_ACTION -> {
-                audioController.pause()
-                audioController.cancelTimer()
-            }
-            NotificationAction.PLAY_ACTION -> {
-                audioController.play()
-                audioController.setTimer(audioController.stateFlow.value.millisLeft)
-            }
+            NotificationAction.PAUSE_ACTION -> audioController.pause()
+            NotificationAction.PLAY_ACTION -> audioController.play()
             NotificationAction.CLOSE_ACTION -> {
                 notificationEnabled = false
                 audioController.pause()
-                audioController.stopTimer()
+                audioController.resetTimer()
                 _stateLiveData.value = AudioPlayerScreenState.Hidden
             }
         }

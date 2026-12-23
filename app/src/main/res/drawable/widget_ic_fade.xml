@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:autoMirrored="true"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group
+        android:pivotX="350"
+        android:pivotY="-480"
+        android:scaleX="1.7"
+        android:scaleY="1.7"
+        android:translateX="130"
+        android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M243,-277q17,-17 17,-43t-17,-43q-17,-17 -43,-17t-43,17q-17,17 -17,43t17,43q17,17 43,17t43,-17Zm145.5,-174.5Q400,-463 400,-480t-11.5,-28.5Q377,-520 360,-520t-28.5,11.5Q320,-497 320,-480t11.5,28.5Q343,-440 360,-440t28.5,-11.5Zm0,-160Q400,-623 400,-640t-11.5,-28.5Q377,-680 360,-680t-28.5,11.5Q320,-657 320,-640t11.5,28.5Q343,-600 360,-600t28.5,-11.5ZM243,-597q17,-17 17,-43t-17,-43q-17,-17 -43,-17t-43,17q-17,17 -17,43t17,43q17,17 43,17t43,-17Zm0,160q17,-17 17,-43t-17,-43q-17,-17 -43,-17t-43,17q-17,17 -17,43t17,43q17,17 43,17t43,-17Zm145.5,145.5Q400,-303 400,-320t-11.5,-28.5Q377,-360 360,-360t-28.5,11.5Q320,-337 320,-320t11.5,28.5Q343,-280 360,-280t28.5,-11.5ZM494,-640a26,26 0 1,0 52,0a26,26 0 1,0 -52,0ZM494,-480a26,26 0 1,0 52,0a26,26 0 1,0 -52,0ZM494,-320a26,26 0 1,0 52,0a26,26 0 1,0 -52,0Z" />
+    </group>
+</vector>

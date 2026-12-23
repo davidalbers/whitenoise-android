@@ -29,6 +29,18 @@
             android:foregroundServiceType="mediaPlayback"
             android:enabled="true"
             android:exported="true" />
+        <receiver
+            android:name=".widget.NoiseWidgetReceiver"
+            android:enabled="@bool/widget_enabled"
+            android:exported="true"
+            tools:targetApi="31">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/noise_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

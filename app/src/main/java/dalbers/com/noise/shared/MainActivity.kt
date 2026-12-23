@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -23,6 +24,8 @@ import dalbers.com.noise.playerscreen.viewmodel.PlayerScreenViewModel
 import dalbers.com.noise.service.AudioPlayerService
 import dalbers.com.noise.settings.view.SettingsScreen
 import dalbers.com.noise.settings.view.isDarkMode
+import dalbers.com.noise.widget.publishWidgetPreviewIfNeeded
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
         startService(serviceIntent)
         bindService(serviceIntent, playerConnection, BIND_AUTO_CREATE)
         userPreferences.migrateLegacyPreferences()
+        lifecycleScope.launch { publishWidgetPreviewIfNeeded(applicationContext) }
 
         setContent {
             val darkState =

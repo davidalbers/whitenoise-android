@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- There are too many workarounds for supporting Glance widgets below Android 12 -->
+    <bool name="widget_enabled">false</bool>
+</resources>

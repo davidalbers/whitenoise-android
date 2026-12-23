@@ -1,8 +1,8 @@
 package dalbers.com.noise.shared
 
 import android.content.SharedPreferences
-import javax.inject.Inject
 import androidx.core.content.edit
+import javax.inject.Inject
 
 @Deprecated("Used in an older version of the app")
 const val PREF_USE_DARK_MODE_KEY_LEGACY = "pref_use_dark_mode"

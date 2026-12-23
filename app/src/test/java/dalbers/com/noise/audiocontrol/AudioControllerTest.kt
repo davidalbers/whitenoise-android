@@ -1,6 +1,7 @@
 package dalbers.com.noise.audiocontrol
 
 import android.os.Looper
+import android.os.SystemClock
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
@@ -170,5 +171,128 @@ class AudioControllerTest {
         controller.resetTimer()
 
         assertEquals(0L, state.timerMillisLeft)
+    }
+
+    @Test
+    fun `toggling fade flips it and saves it`() {
+        controller.toggleFade()
+        assertTrue(state.fadeEnabled)
+        verify { preferences.lastUsedFade = true }
+
+        controller.toggleFade()
+        assertFalse(state.fadeEnabled)
+        verify { preferences.lastUsedFade = false }
+    }
+
+    @Test
+    fun `toggling waves on uses the last enabled intensity`() {
+        every { preferences.lastEnabledWavesIntensity } returns WavesIntensity.HIGH
+
+        controller.toggleWaves()
+
+        assertEquals(WavesIntensity.HIGH, state.wavesIntensity)
+        verify { preferences.wavesIntensity = WavesIntensity.HIGH }
+    }
+
+    @Test
+    fun `toggling waves off`() {
+        controller.setWavesIntensity(WavesIntensity.LOW)
+
+        controller.toggleWaves()
+
+        assertEquals(WavesIntensity.OFF, state.wavesIntensity)
+        verify { preferences.wavesIntensity = WavesIntensity.OFF }
+    }
+
+    @Test
+    fun `plus from no timer starts a 5 minute timer`() {
+        controller.stepTimer(1)
+
+        assertEquals(minutes(5), state.timerMillisLeft)
+        verify { preferences.lastTimerTimeMillis = minutes(5) }
+        verify { preferences.timerEnabled = true }
+    }
+
+    @Test
+    fun `stepping moves 5 minutes from the nearest 5 minute mark`() {
+        controller.setNewTimer(minutes(29) + 57_000L)
+        controller.stepTimer(1)
+        assertEquals(minutes(35), state.timerMillisLeft)
+
+        controller.setNewTimer(minutes(13) + 29_000L)
+        controller.stepTimer(1)
+        assertEquals(minutes(20), state.timerMillisLeft)
+
+        controller.stepTimer(-1)
+        assertEquals(minutes(15), state.timerMillisLeft)
+    }
+
+    @Test
+    fun `stepping a running timer rounds the time left`() {
+        controller.setNewTimer(minutes(30))
+        controller.play()
+        idleFor(minutes(2) + 10_000L)
+
+        controller.stepTimer(-1)
+
+        assertEquals(minutes(25), state.timerMillisLeft)
+    }
+
+    @Test
+    fun `plus is capped at 12 hours`() {
+        controller.setNewTimer(minutes(12 * 60 - 3))
+
+        controller.stepTimer(1)
+        assertEquals(minutes(12 * 60), state.timerMillisLeft)
+
+        controller.stepTimer(1)
+        assertEquals(minutes(12 * 60), state.timerMillisLeft)
+    }
+
+    @Test
+    fun `minus to zero turns the timer off`() {
+        controller.setNewTimer(minutes(4) + 10_000L)
+
+        controller.stepTimer(-1)
+
+        assertEquals(0L, state.timerMillisLeft)
+        verify { preferences.timerEnabled = false }
+    }
+
+    @Test
+    fun `minus with no timer does nothing`() {
+        controller.stepTimer(-1)
+
+        verify(exactly = 0) { preferences.timerEnabled = any() }
+    }
+
+    @Test
+    fun `the countdown end time is set while counting down and cleared when paused`() {
+        controller.setNewTimer(minutes(10))
+        assertNull(state.timerEndsAtElapsedMillis)
+
+        controller.play()
+        assertEquals(SystemClock.elapsedRealtime() + minutes(10), state.timerEndsAtElapsedMillis)
+
+        controller.pause()
+        assertNull(state.timerEndsAtElapsedMillis)
+    }
+
+    @Test
+    fun `the countdown end time is null with no timer`() {
+        controller.play()
+
+        assertNull(state.timerEndsAtElapsedMillis)
+    }
+
+    @Test
+    fun `resetting a running timer to the same length moves its end time`() {
+        controller.setNewTimer(minutes(30))
+        controller.play()
+        idleFor(minutes(8))
+
+        controller.setNewTimer(minutes(30))
+
+        assertEquals(SystemClock.elapsedRealtime() + minutes(30), state.timerEndsAtElapsedMillis)
     }
 }

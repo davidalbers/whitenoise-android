@@ -69,7 +69,19 @@ class AudioPlayerViewModel @Inject constructor(
         }
     }
 
-    private fun SoundState.toAudioPlayerScreenState(): AudioPlayerScreenState =
+    fun widgetPlaybackNotification(): AudioPlayerScreenState.Shown =
+        audioController.stateFlow.value
+            .copy(playing = true)
+            .toAudioPlayerScreenState()
+
+    fun playFromWidget() {
+        notificationEnabled = true
+        audioController.play()
+        playing = true
+        _stateLiveData.value = audioController.stateFlow.value.toAudioPlayerScreenState()
+    }
+
+    private fun SoundState.toAudioPlayerScreenState(): AudioPlayerScreenState.Shown =
         AudioPlayerScreenState.Shown(
             titleResource = noiseType.notificationTitle,
             subtitleResource = if (playing) R.string.notification_playing else R.string.notification_paused,
@@ -81,6 +93,7 @@ class AudioPlayerViewModel @Inject constructor(
         when (notificationAction) {
             NotificationAction.PAUSE_ACTION -> audioController.pause()
             NotificationAction.PLAY_ACTION -> audioController.play()
+            NotificationAction.PLAY_FROM_WIDGET_ACTION -> playFromWidget()
             NotificationAction.CLOSE_ACTION -> {
                 notificationEnabled = false
                 audioController.pause()

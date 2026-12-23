@@ -68,5 +68,14 @@
     <string name="time_divider">:</string>
     <string name="time_set">Set</string>
     <string name="time_cancel">Cancel</string>
+    <string name="widget_title">White Noise</string>
+    <string name="widget_description">Controls sounds from a widget.</string>
+    <string name="widget_no_timer">No timer</string>
+    <string name="widget_timer_decrease">Decrease timer by 5 minutes</string>
+    <string name="widget_timer_increase">Increase timer by 5 minutes</string>
+    <string name="widget_selected">%1$s, selected</string>
+    <string name="widget_pause_sound">Pause %1$s</string>
+    <string name="widget_toggle_on">%1$s, on</string>
+    <string name="widget_toggle_off">%1$s, off</string>
 
 </resources>

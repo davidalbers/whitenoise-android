@@ -63,7 +63,6 @@ dependencies {
     implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.media)
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
 

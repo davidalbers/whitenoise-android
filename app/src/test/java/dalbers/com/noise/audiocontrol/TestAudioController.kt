@@ -38,6 +38,7 @@ fun testPreferences(): UserPreferences =
         every { lastUsedColor } returns NoiseType.WHITE
         every { lastUsedVolume } returns 1f
         every { wavesIntensity } returns WavesIntensity.OFF
+        every { lastEnabledWavesIntensity } returns WavesIntensity.MEDIUM
         every { lastUsedFade } returns false
         every { timerEnabled } returns false
         every { lastTimerTimeMillis } returns 0L

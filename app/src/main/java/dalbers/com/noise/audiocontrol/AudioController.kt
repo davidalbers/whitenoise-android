@@ -3,6 +3,7 @@ package dalbers.com.noise.audiocontrol
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import dalbers.com.noise.playerscreen.view.defaultOptions
 import dalbers.com.noise.shared.NoiseType
 import dalbers.com.noise.shared.UserPreferences
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
+import kotlin.math.sign
 
 /**
  * This is the interval at which the volume timer updates.
@@ -26,6 +28,9 @@ import kotlin.math.min
 const val TICK_PERIOD: Long = 100
 
 val DEFAULT_FADE_LENGTH = TimeUnit.HOURS.toMillis(1)
+
+val TIMER_STEP_MILLIS = TimeUnit.MINUTES.toMillis(5)
+val MAX_TIMER_MILLIS = TimeUnit.HOURS.toMillis(12)
 
 /**
  * If using fade, the min volume will be the max multiplied by this value.
@@ -42,6 +47,7 @@ data class SoundState(
     val volume: Float,
     val timerLengthMillis: Long = 0L,
     val customTimerMillis: Long? = null,
+    val timerEndsAtElapsedMillis: Long? = null,
 ) {
     companion object {
         val default =
@@ -87,10 +93,17 @@ class AudioController @Inject constructor(
         applyFade(enabled)
     }
 
+    fun toggleFade() = setFade(!_stateFlow.value.fadeEnabled)
+
     fun setWavesIntensity(intensity: WavesIntensity) {
         userPreferences.wavesIntensity = intensity
         applyWavesIntensity(intensity)
     }
+
+    fun toggleWaves() =
+        setWavesIntensity(
+            if (_stateFlow.value.wavesIntensity.enabled) WavesIntensity.OFF else userPreferences.lastEnabledWavesIntensity,
+        )
 
     fun setVolume(volume: Float) {
         userPreferences.lastUsedVolume = volume
@@ -107,6 +120,13 @@ class AudioController @Inject constructor(
             }
         }
         applyTimer(millis)
+    }
+
+    fun stepTimer(direction: Int) {
+        val current = _stateFlow.value.timerMillisLeft
+        val rounded = (current + TIMER_STEP_MILLIS / 2) / TIMER_STEP_MILLIS * TIMER_STEP_MILLIS
+        val newMillis = (rounded + direction.sign * TIMER_STEP_MILLIS).coerceIn(0L, MAX_TIMER_MILLIS)
+        if (newMillis != current) setNewTimer(newMillis)
     }
 
     fun resetTimer() {
@@ -256,6 +276,7 @@ class AudioController @Inject constructor(
         stopCountdown()
         val millisLeft = _stateFlow.value.timerMillisLeft
         if (millisLeft == 0L) return
+        _stateFlow.value = _stateFlow.value.copy(timerEndsAtElapsedMillis = SystemClock.elapsedRealtime() + millisLeft)
         countDownTimer =
             object : CountDownTimer(millisLeft, 1000) {
                 override fun onTick(millisUntilFinished: Long) {
@@ -272,6 +293,7 @@ class AudioController @Inject constructor(
     private fun stopCountdown() {
         countDownTimer?.cancel()
         countDownTimer = null
+        _stateFlow.value = _stateFlow.value.copy(timerEndsAtElapsedMillis = null)
     }
 
     private fun fadeForTick() {

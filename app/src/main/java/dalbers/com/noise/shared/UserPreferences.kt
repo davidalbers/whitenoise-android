@@ -2,6 +2,7 @@ package dalbers.com.noise.shared
 
 import android.content.SharedPreferences
 import javax.inject.Inject
+import androidx.core.content.edit
 
 @Deprecated("Used in an older version of the app")
 const val PREF_USE_DARK_MODE_KEY_LEGACY = "pref_use_dark_mode"
@@ -18,6 +19,7 @@ const val PREF_LAST_VOLUME = "last_volume"
 const val PREF_LAST_USED_WAVY = "last_used_wavy"
 
 const val PREF_WAVES_INTENSITY = "waves_intensity"
+const val PREF_LAST_ENABLED_WAVES_INTENSITY = "last_enabled_waves_intensity"
 const val PREF_LAST_USED_FADE = "last_used_fade"
 const val PREF_LAST_TIMER_TIME = "last_timer_time"
 const val PREF_TIMER_ENABLED = "PREF_TIMER_ENABLED"
@@ -39,6 +41,8 @@ interface UserPreferences {
     var lastUsedColor: NoiseType
     var lastUsedVolume: Float
     var wavesIntensity: WavesIntensity
+
+    val lastEnabledWavesIntensity: WavesIntensity
     var lastUsedFade: Boolean
     var lastTimerTimeMillis: Long
     var customTimerMillis: Long
@@ -88,8 +92,20 @@ class UserPreferencesImpl @Inject constructor(
             return if (legacyWavesEnabled) WavesIntensity.MEDIUM else WavesIntensity.OFF
         }
         set(value) {
-            sharedPreferences.edit().putString(PREF_WAVES_INTENSITY, value.prefValue).apply()
+            sharedPreferences
+                .edit {
+                    putString(PREF_WAVES_INTENSITY, value.prefValue)
+                    if (value.enabled) putString(PREF_LAST_ENABLED_WAVES_INTENSITY, value.prefValue)
+                }
         }
+
+    override val lastEnabledWavesIntensity: WavesIntensity
+        get() =
+            WavesIntensity
+                .fromPrefValue(sharedPreferences.getString(PREF_LAST_ENABLED_WAVES_INTENSITY, null))
+                ?.takeIf { it.enabled }
+                ?: wavesIntensity.takeIf { it.enabled }
+                ?: WavesIntensity.MEDIUM
 
     override var lastUsedFade: Boolean
         get() {

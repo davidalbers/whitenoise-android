@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakePlayer : AudioPlayer {
     var playing = false
     var currentVolume = 1f
+    var volumeUpdates = 0
 
     override fun setFile(resource: Int) = Unit
 
@@ -28,6 +29,7 @@ class FakePlayer : AudioPlayer {
 
     override fun setVolume(volume: Float) {
         currentVolume = volume
+        volumeUpdates++
     }
 }
 

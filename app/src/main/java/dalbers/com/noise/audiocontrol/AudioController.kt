@@ -12,8 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.util.Timer
-import java.util.TimerTask
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -82,6 +80,14 @@ class AudioController @Inject constructor(
      */
     private var startPlayingWhenFocusRegained = false
     private val handler = Handler(looper)
+    private var ticking = false
+    private val tickRunnable =
+        object : Runnable {
+            override fun run() {
+                tick()
+                handler.postDelayed(this, TICK_PERIOD)
+            }
+        }
 
     fun setNoiseType(noiseType: NoiseType) {
         userPreferences.lastUsedColor = noiseType
@@ -158,6 +164,7 @@ class AudioController @Inject constructor(
             }
             maxVolume = _stateFlow.value.volume
         }
+        updateTicking()
     }
 
     private fun applyWavesIntensity(intensity: WavesIntensity) {
@@ -167,6 +174,7 @@ class AudioController @Inject constructor(
             volume = min(_stateFlow.value.volume, maxVolume)
             player.setVolume(volume)
         }
+        updateTicking()
     }
 
     /**
@@ -209,22 +217,28 @@ class AudioController @Inject constructor(
     private var waveMinVolume = 1f
 
     init {
-        val volumeChangerTimer = Timer()
-        volumeChangerTimer.schedule(
-            object : TimerTask() {
-                override fun run() {
-                    handler.post { tick() }
-                }
-            },
-            0,
-            TICK_PERIOD,
-        )
         coroutineScope.launch {
             audioFocusManager.focusState.collect {
                 onAudioFocusChange(it)
             }
         }
         restoreSavedSettings()
+    }
+
+    /**
+     * Only tick when audio is playing with fade and waves enabled.
+     * Otherwise, tick() is constantly run on the main thread.
+     */
+    private fun updateTicking() {
+        val state = _stateFlow.value
+        val shouldTick = state.playing && (state.wavesIntensity.enabled || state.fadeEnabled)
+        if (shouldTick == ticking) return
+        ticking = shouldTick
+        if (shouldTick) {
+            handler.postDelayed(tickRunnable, TICK_PERIOD)
+        } else {
+            handler.removeCallbacks(tickRunnable)
+        }
     }
 
     fun tick() {
@@ -252,6 +266,7 @@ class AudioController @Inject constructor(
         maxVolume = volume
         player.setVolume(maxVolume)
         resetFade()
+        updateTicking()
         stopCountdown()
         audioFocusManager.abandon()
     }
@@ -259,6 +274,7 @@ class AudioController @Inject constructor(
     fun play() {
         player.play()
         _stateFlow.value = _stateFlow.value.copy(playing = true)
+        updateTicking()
         startCountdown()
         if (!userPreferences.playOver()) {
             // every time we start playing, we have to request audio focus and listen for other

@@ -79,7 +79,7 @@ class AudioPlayerService : LifecycleService() {
         super.onDestroy()
         audioController.pause()
         mediaSession.release()
-        if (wakeLock?.isHeld == true) wakeLock?.release()
+        releaseWakeLock()
     }
 
     override fun onStartCommand(
@@ -109,9 +109,11 @@ class AudioPlayerService : LifecycleService() {
     fun dismissNotification() {
         // takes the service out of the foreground and removes the notification
         stopForeground(STOP_FOREGROUND_REMOVE)
-        if (wakeLock?.isHeld == true) {
-            wakeLock?.release()
-        }
+        releaseWakeLock()
+    }
+
+    private fun releaseWakeLock() {
+        if (wakeLock?.isHeld == true) wakeLock?.release()
     }
 
     fun handoffControl() {
@@ -162,13 +164,14 @@ class AudioPlayerService : LifecycleService() {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
         notification = builder.build()
 
-        // show the notification and bring service to foreground
         startForeground(NOTIFICATION_ID, notification)
-        wakeLock?.acquire()
+        if (screenState.playing) wakeLock?.acquire() else releaseWakeLock()
     }
 
+    private val AudioPlayerScreenState.Shown.playing: Boolean
+        get() = firstButton == AudioPlayerButton.pause
+
     private fun updateMediaSession(screenState: AudioPlayerScreenState.Shown) {
-        val playing = screenState.firstButton == AudioPlayerButton.pause
         mediaSession.setMetadata(
             MediaMetadata
                 .Builder()
@@ -182,7 +185,7 @@ class AudioPlayerService : LifecycleService() {
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
                         PlaybackState.ACTION_PLAY_PAUSE,
                 ).setState(
-                    if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                    if (screenState.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                     PlaybackState.PLAYBACK_POSITION_UNKNOWN,
                     1f,
                 ).build(),

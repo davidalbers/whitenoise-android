@@ -295,4 +295,73 @@ class AudioControllerTest {
 
         assertEquals(SystemClock.elapsedRealtime() + minutes(30), state.timerEndsAtElapsedMillis)
     }
+
+    private fun volumeUpdatesDuring(millis: Long): Int {
+        val before = player.volumeUpdates
+        idleFor(millis)
+        return player.volumeUpdates - before
+    }
+
+    @Test
+    fun `volume is not updated while playing without waves or fade`() {
+        controller.play()
+
+        assertEquals(0, volumeUpdatesDuring(1_000L))
+    }
+
+    @Test
+    fun `volume is not updated until playing starts`() {
+        controller.setWavesIntensity(WavesIntensity.HIGH)
+        controller.setFade(true)
+
+        assertEquals(0, volumeUpdatesDuring(1_000L))
+    }
+
+    @Test
+    fun `waves saved from last time update the volume once playing`() {
+        every { preferences.wavesIntensity } returns WavesIntensity.HIGH
+        controller.play()
+
+        assertEquals(10, volumeUpdatesDuring(1_000L))
+        assertTrue(player.currentVolume < 1f)
+    }
+
+    @Test
+    fun `turning on waves and fade while playing updates the volume once per tick`() {
+        controller.play()
+        controller.setWavesIntensity(WavesIntensity.LOW)
+        controller.setFade(true)
+        controller.setWavesIntensity(WavesIntensity.HIGH)
+
+        assertEquals(10, volumeUpdatesDuring(1_000L))
+    }
+
+    @Test
+    fun `volume keeps updating until both waves and fade are off`() {
+        controller.setWavesIntensity(WavesIntensity.HIGH)
+        controller.setFade(true)
+        controller.play()
+        idleFor(1_000L)
+
+        controller.setWavesIntensity(WavesIntensity.OFF)
+        assertEquals(10, volumeUpdatesDuring(1_000L))
+
+        controller.setFade(false)
+        assertEquals(0, volumeUpdatesDuring(1_000L))
+        assertEquals(1f, player.currentVolume)
+    }
+
+    @Test
+    fun `pausing stops volume updates and playing again resumes them`() {
+        controller.setWavesIntensity(WavesIntensity.HIGH)
+        controller.play()
+        idleFor(1_000L)
+
+        controller.pause()
+        assertEquals(0, volumeUpdatesDuring(1_000L))
+        assertEquals(1f, player.currentVolume)
+
+        controller.play()
+        assertEquals(10, volumeUpdatesDuring(1_000L))
+    }
 }

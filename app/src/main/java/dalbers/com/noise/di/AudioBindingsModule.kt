@@ -8,6 +8,8 @@ import dalbers.com.noise.audiocontrol.AudioFocusManager
 import dalbers.com.noise.audiocontrol.AudioFocusManagerImpl
 import dalbers.com.noise.audiocontrol.AudioPlayer
 import dalbers.com.noise.audiocontrol.AudioPlayerImpl
+import dalbers.com.noise.audiocontrol.ExoLoopingTrackFactory
+import dalbers.com.noise.audiocontrol.LoopingTrackFactory
 import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.UserPreferencesImpl
 
@@ -16,6 +18,9 @@ import dalbers.com.noise.shared.UserPreferencesImpl
 abstract class AudioBindingsModule {
     @Binds
     abstract fun bindAudioPlayer(impl: AudioPlayerImpl): AudioPlayer
+
+    @Binds
+    abstract fun bindLoopingTrackFactory(impl: ExoLoopingTrackFactory): LoopingTrackFactory
 
     @Binds
     abstract fun bindAudioFocusManager(impl: AudioFocusManagerImpl): AudioFocusManager

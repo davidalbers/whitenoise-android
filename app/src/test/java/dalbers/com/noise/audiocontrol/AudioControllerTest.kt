@@ -7,6 +7,7 @@ import dalbers.com.noise.shared.UserPreferences
 import dalbers.com.noise.shared.WavesIntensity
 import io.mockk.every
 import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -363,5 +364,24 @@ class AudioControllerTest {
 
         controller.play()
         assertEquals(10, volumeUpdatesDuring(1_000L))
+    }
+
+    @Test
+    fun `pressing pause fades out but losing audio focus stops right away`() {
+        every { preferences.playOver() } returns false
+        val focusState = MutableStateFlow(AudioFocusState.FOCUS_GAINED)
+        val controller = testAudioController(player, preferences, focusState)
+
+        controller.play()
+        controller.pause()
+        assertEquals(true, player.lastPauseFaded)
+
+        controller.play()
+        focusState.value = AudioFocusState.FOCUS_LOST_TRANSIENT
+        assertEquals(false, player.lastPauseFaded)
+        assertFalse(controller.stateFlow.value.playing)
+
+        focusState.value = AudioFocusState.FOCUS_GAINED
+        assertTrue(controller.stateFlow.value.playing)
     }
 }

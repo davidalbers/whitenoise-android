@@ -14,6 +14,7 @@ class FakePlayer : AudioPlayer {
     var playing = false
     var currentVolume = 1f
     var volumeUpdates = 0
+    var lastPauseFaded: Boolean? = null
 
     override fun setFile(resource: Int) = Unit
 
@@ -21,16 +22,55 @@ class FakePlayer : AudioPlayer {
         playing = true
     }
 
-    override fun pause() {
+    override fun pause(fade: Boolean) {
         playing = false
+        lastPauseFaded = fade
     }
 
     override fun isPlaying() = playing
 
-    override fun setVolume(volume: Float) {
+    override fun setVolume(
+        volume: Float,
+        fade: Boolean,
+    ) {
         currentVolume = volume
         volumeUpdates++
     }
+}
+
+class FakeTrack : LoopingTrack {
+    var playing = false
+    var released = false
+    var currentVolume = 1f
+    val heard = mutableListOf<Float>()
+    val audibleVolume get() = if (playing && !released) currentVolume else 0f
+
+    override fun play() {
+        playing = true
+        heard += currentVolume
+    }
+
+    override fun pause() {
+        playing = false
+    }
+
+    override fun setVolume(volume: Float) {
+        currentVolume = volume
+        if (playing) heard += volume
+    }
+
+    override fun release() {
+        check(!released) { "released twice" }
+        released = true
+    }
+}
+
+class FakeTrackFactory : LoopingTrackFactory {
+    val created = mutableListOf<Pair<Int, FakeTrack>>()
+
+    fun track(resource: Int): FakeTrack = created.last { it.first == resource }.second
+
+    override fun create(resource: Int): LoopingTrack = FakeTrack().also { created += resource to it }
 }
 
 fun testPreferences(): UserPreferences =
@@ -51,10 +91,11 @@ fun testPreferences(): UserPreferences =
 fun testAudioController(
     player: AudioPlayer = FakePlayer(),
     preferences: UserPreferences = testPreferences(),
+    focusState: MutableStateFlow<AudioFocusState> = MutableStateFlow(AudioFocusState.FOCUS_GAINED),
 ): AudioController {
     val focusManager: AudioFocusManager =
         mockk(relaxed = true) {
-            every { focusState } returns MutableStateFlow(AudioFocusState.FOCUS_GAINED)
+            every { this@mockk.focusState } returns focusState
         }
     return AudioController(player, focusManager, Looper.getMainLooper(), preferences, CoroutineScope(Dispatchers.Unconfined))
 }

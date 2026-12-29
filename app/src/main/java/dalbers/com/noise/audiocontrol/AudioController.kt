@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
 
@@ -151,7 +152,7 @@ class AudioController @Inject constructor(
 
     private fun applyNoiseType(noiseType: NoiseType) {
         _stateFlow.value = _stateFlow.value.copy(noiseType = noiseType)
-        setFile(noiseType)
+        player.setFile(noiseType.soundFile)
     }
 
     private fun applyFade(fadeEnabled: Boolean) {
@@ -160,7 +161,7 @@ class AudioController @Inject constructor(
         if (!fadeEnabled) {
             if (!_stateFlow.value.wavesIntensity.enabled) {
                 volume = _stateFlow.value.volume
-                player.setVolume(volume)
+                player.setVolume(volume, fade = true)
             }
             maxVolume = _stateFlow.value.volume
         }
@@ -172,7 +173,7 @@ class AudioController @Inject constructor(
         waveMinVolume = _stateFlow.value.volume * intensity.minVolumePercent
         if (!intensity.enabled) {
             volume = min(_stateFlow.value.volume, maxVolume)
-            player.setVolume(volume)
+            player.setVolume(volume, fade = true)
         }
         updateTicking()
     }
@@ -254,13 +255,10 @@ class AudioController @Inject constructor(
         }
     }
 
-    private fun setFile(noiseType: NoiseType) {
-        player.setFile(noiseType.soundFile)
-        player.setVolume(maxVolume)
-    }
+    fun pause() = pause(fade = true)
 
-    fun pause() {
-        player.pause()
+    private fun pause(fade: Boolean) {
+        player.pause(fade)
         _stateFlow.value = _stateFlow.value.copy(playing = false)
         volume = _stateFlow.value.volume
         maxVolume = volume
@@ -349,9 +347,11 @@ class AudioController @Inject constructor(
         if (oscillatingDown) {
             delta *= -1
         }
+        // volume can start below the trough after switching to less intense waves
+        val lowest = min(volume, trough)
         volume += delta
         if (volume <= trough) {
-            volume = trough
+            volume = max(volume, lowest)
             oscillatingDown = false
         }
         if (volume >= maxVolume) {
@@ -371,7 +371,7 @@ class AudioController @Inject constructor(
             startPlayingWhenFocusRegained = false
         } else if (!userPreferences.playOver() && focusState != AudioFocusState.FOCUS_GAINED && _stateFlow.value.playing) {
             // we lost audio focus, stop playing
-            pause()
+            pause(fade = false)
             if (focusState == AudioFocusState.FOCUS_LOST_TRANSIENT) {
                 // in these cases, we can expect to get audio back soon
                 startPlayingWhenFocusRegained = true

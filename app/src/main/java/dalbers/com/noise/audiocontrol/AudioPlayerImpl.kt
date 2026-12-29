@@ -14,7 +14,6 @@ const val CROSSFADE_MILLIS = PLAY_PAUSE_FADE_MILLIS
 
 const val FADE_STEP_MILLIS = 20L
 
-/** Stops a fade from jumping ahead to catch up after the main thread stalls. */
 private const val MAX_FADE_STEP_MILLIS = 50L
 
 interface AudioPlayer {
@@ -26,7 +25,7 @@ interface AudioPlayer {
 
     fun pause(fade: Boolean = true)
 
-    /** False as soon as [pause] is called, even though a fade out can still be heard. */
+    /** False as soon as pause is called, even though a fade out can still be heard. */
     fun isPlaying(): Boolean
 
     fun setVolume(
@@ -44,11 +43,12 @@ class AudioPlayerImpl @Inject constructor(
         val track: LoopingTrack,
         val crossfade: Ramp,
     ) {
-        /** Equal power curve. If this was linear, loudness would dip midway through a crossfade. */
+        /**
+         * Equal power curve - keeps perceived loudness the same while crossfading
+         */
         val crossfadeGain: Float get() = sin(crossfade.value * PI / 2).toFloat()
     }
 
-    /** The selected sound is last. Any others are on their way out. */
     private val sounds = mutableListOf<Sound>()
     private var playing = false
     private val playPauseFade = Ramp(0f)

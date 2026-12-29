@@ -3,9 +3,11 @@ package dalbers.com.noise.audiocontrol
 import kotlin.math.abs
 import kotlin.math.max
 
-/** Many small float changes can add up to just short of the target. */
 private const val ROUNDING_ERROR = 0.0001f
 
+/**
+ * The math behind smooth volume changes. Calculates the changes for a given target.
+ */
 class Ramp(
     initialValue: Float,
 ) {
@@ -23,7 +25,6 @@ class Ramp(
 
     fun stop() = snapTo(value)
 
-    /** Moves at a rate that covers [distance] in [durationMillis]. */
     fun moveTo(
         newTarget: Float,
         durationMillis: Long,
@@ -33,7 +34,6 @@ class Ramp(
         changePerMilli = distance / durationMillis
     }
 
-    /** Redirects a move that's underway. It can speed up to arrive in [durationMillis], but never slows down. */
     fun retarget(
         newTarget: Float,
         durationMillis: Long,
